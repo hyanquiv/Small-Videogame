@@ -1,21 +1,58 @@
 #ifndef MENUSCENE_HPP
 #define MENUSCENE_HPP
 
+#include <array>
 #include <optional>
-#include <SFML/Graphics/Font.hpp>
+#include <SFML/Audio/Music.hpp>
+#include <SFML/Graphics/RectangleShape.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
+#include <SFML/Graphics/Sprite.hpp>
 #include <SFML/Graphics/Text.hpp>
+#include <SFML/Graphics/Texture.hpp>
 #include "BaseScene.h"
 
 class MenuScene : public BaseScene
 {
-  sf::Font titleFont;
-  std::optional<sf::Text> titleText;
-  std::optional<sf::Text> scoreText;
-  std::optional<sf::Text> pressStartText;
+  enum class MenuState
+  {
+    Main,
+    Records
+  };
+
+  MenuState state = MenuState::Main;
+  int selectedIndex = 0;
+
+  // Referencias no propietarias a texturas gestionadas por ResourceManager
+  std::array<const sf::Texture *, 3> selectedTextures{};
+  std::array<const sf::Texture *, 3> unselectedTextures{};
+
+  std::optional<sf::Sprite> bgSprite;
+  sf::RectangleShape dimOverlay;
+  std::optional<sf::Sprite> logoSprite;
+  std::array<std::optional<sf::Sprite>, 3> buttonSprites;
+  std::optional<sf::Text> navHintText;
+
+  // Subvista de Records
+  sf::RectangleShape recordsPanel;
+  std::optional<sf::Text> recordsTitleText;
+  std::optional<sf::Text> recordsScoreText;
+  std::optional<sf::Sprite> backButtonSprite;
+  std::optional<sf::Text> recordsHintText;
+
+  sf::Music bgm;
+
+  // Deteccion por flanco de subida para navegacion precisa
+  bool prevUp = false;
+  bool prevDown = false;
+  bool prevConfirm = false;
+  bool prevCancel = false;
+
+  void refreshButtonTextures();
+  void refreshRecordsText();
 
 public:
   MenuScene();
+  ~MenuScene() override;
   void update(float elapsed) override;
   void draw(sf::RenderWindow &w) override;
 };

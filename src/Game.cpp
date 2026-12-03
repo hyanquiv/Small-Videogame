@@ -1,4 +1,5 @@
 #include "../headers/include/Game.h"
+#include "../headers/include/ResourceManager.h"
 #include <algorithm>
 #include <iostream>
 #include <optional>
@@ -47,6 +48,8 @@ void Game::run()
     if (!window.isOpen())
       break;
     update();
+    if (!window.isOpen())
+      break;
     draw();
     if (nextScene != nullptr)
     {
@@ -54,12 +57,18 @@ void Game::run()
     }
   }
 
-  // Libera escenas activas y recursos (ej. musica y entidades) antes de finalizar
+  // Libera escenas, audio y cache de recursos antes de cerrar el contexto SFML
   nextScene.reset();
   currentScene.reset();
+  ResourceManager::getInstance().clear();
   if (window.isOpen())
     window.close();
   initialized = false;
+}
+
+void Game::quit()
+{
+  window.close();
 }
 
 void Game::update()

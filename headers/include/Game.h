@@ -31,6 +31,9 @@ public:
   /// comenzar el bucle de juego
   void run();
 
+  /// cerrar la ventana y finalizar el bucle de juego
+  void quit();
+
   /// cambiar la escena actual por otra (transfiere propiedad)
   void switchScene(std::unique_ptr<BaseScene> scene);
 

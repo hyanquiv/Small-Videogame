@@ -47,6 +47,7 @@ add_executable(JungleArcade
   src/Global.cpp
   src/MenuScene.cpp
   src/PlayScene.cpp
+  src/ResourceManager.cpp
   # Archivos inactivos excluidos hasta su integracion:
   # src/Collider.cpp
   # src/Terrain.cpp

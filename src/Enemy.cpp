@@ -1,7 +1,7 @@
 #include "../headers/include/Enemy.h"
+#include "../headers/include/ResourceManager.h"
 #include <algorithm>
 #include <cmath>
-#include <iostream>
 #include <random>
 
 namespace
@@ -15,11 +15,10 @@ std::mt19937 &sharedRng()
 
 Enemy::Enemy(const sf::Vector2f &avoidPos, float baseSpeed)
 {
-  // Cargando texturas
-  if (!textEnemy.loadFromFile("./assets/desert-enemys/4 Vulture/Vulture_walk.png"))
-    std::cerr << "ERROR: no se pudo cargar Vulture_walk.png" << std::endl;
-
-  spEnemy.emplace(textEnemy);
+  // Textura compartida desde ResourceManager
+  textEnemy = &ResourceManager::getInstance().getTexture(
+      "./assets/desert-enemys/4 Vulture/Vulture_walk.png");
+  spEnemy.emplace(*textEnemy);
 
   auto &rng = sharedRng();
   std::uniform_real_distribution<float> posXDist(0.0f, maxX);
@@ -43,7 +42,6 @@ Enemy::Enemy(const sf::Vector2f &avoidPos, float baseSpeed)
   }
   if (!foundSafePos)
   {
-    // Respaldo determinista en la esquina superior opuesta al jugador
     spawnPos.x = (avoidPos.x < maxX * 0.5f) ? maxX : 0.0f;
     spawnPos.y = 20.0f;
   }
@@ -59,7 +57,7 @@ Enemy::Enemy(const sf::Vector2f &avoidPos, float baseSpeed)
   faceR = (vellEnemy.x >= 0.0f);
 
   // Animacion (Vulture_walk.png mira nativamente hacia la izquierda)
-  enemyAnim.setAnim(&textEnemy, 4, 0.1f);
+  enemyAnim.setAnim(textEnemy, 4, 0.1f);
   enemyAnim.updateAnim(0.0f, faceR, false);
   spEnemy->setTextureRect(enemyAnim.uvRect);
 }

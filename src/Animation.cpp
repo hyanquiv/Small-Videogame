@@ -22,8 +22,8 @@ void Animation::setAnim(const sf::Texture *texture, int nFrames, float switchTim
     this->nFrames = nFrames;
     totalTime = 0.0f;
     currentFrame = 0;
+    finished = false;
 
-    // Establecer el tamaño de 1 frame
     const int frameWidth = static_cast<int>(texture->getSize().x) / nFrames;
     const int frameHeight = static_cast<int>(texture->getSize().y);
     uvRect = sf::IntRect({0, 0}, {frameWidth, frameHeight});
@@ -40,6 +40,7 @@ void Animation::setnFrames(int nFrames)
     this->nFrames = nFrames;
     currentFrame = 0;
     totalTime = 0.0f;
+    finished = false;
 
     if (currentTexture != nullptr)
     {
@@ -50,28 +51,48 @@ void Animation::setnFrames(int nFrames)
   }
 }
 
-void Animation::updateAnim(float deltaTime, bool faceRight, bool nativeFacesRight)
+void Animation::reset()
+{
+  currentFrame = 0;
+  totalTime = 0.0f;
+  finished = false;
+}
+
+void Animation::updateAnim(float deltaTime, bool faceRight, bool nativeFacesRight, bool loop)
 {
   if (nFrames <= 0)
     return;
 
-  totalTime += deltaTime;
-  if (switchTime > 0.0f)
+  if (!finished || loop)
   {
-    while (totalTime >= switchTime)
+    totalTime += deltaTime;
+    if (switchTime > 0.0f)
     {
-      totalTime -= switchTime;
-      currentFrame++;
-
-      if (currentFrame >= nFrames)
+      while (totalTime >= switchTime)
       {
-        currentFrame = 0;
+        totalTime -= switchTime;
+        currentFrame++;
+
+        if (currentFrame >= nFrames)
+        {
+          if (loop)
+          {
+            currentFrame = 0;
+          }
+          else
+          {
+            currentFrame = nFrames - 1;
+            totalTime = 0.0f;
+            finished = true;
+            break;
+          }
+        }
       }
     }
   }
 
   if (currentFrame >= nFrames)
-    currentFrame = 0;
+    currentFrame = nFrames - 1;
 
   uvRect.position.y = 0;
 
@@ -89,5 +110,3 @@ void Animation::updateAnim(float deltaTime, bool faceRight, bool nativeFacesRigh
     uvRect.size.x = -frameWidth;
   }
 }
-
-Animation::~Animation() = default;

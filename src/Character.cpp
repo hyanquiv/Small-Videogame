@@ -1,26 +1,27 @@
 #include "../headers/include/Character.h"
-#include <iostream>
+#include "../headers/include/ResourceManager.h"
+#include <algorithm>
+#include <cstdint>
 #include <SFML/Window/Keyboard.hpp>
 
 Character::Character(const sf::Vector2f &pos)
 {
-  // Cargando texturas
-  if (!textCharIdle.loadFromFile("./assets/characters/1 Woodcutter/Woodcutter_idle.png"))
-    std::cerr << "ERROR: no se pudo cargar Woodcutter_idle.png" << std::endl;
-  if (!textCharRun.loadFromFile("./assets/characters/1 Woodcutter/Woodcutter_run.png"))
-    std::cerr << "ERROR: no se pudo cargar Woodcutter_run.png" << std::endl;
-  if (!textCharAtk.loadFromFile("./assets/characters/1 Woodcutter/Woodcutter_attack1.png"))
-    std::cerr << "ERROR: no se pudo cargar Woodcutter_attack1.png" << std::endl;
-  if (!textCharJump.loadFromFile("./assets/characters/1 Woodcutter/Woodcutter_jump.png"))
-    std::cerr << "ERROR: no se pudo cargar Woodcutter_jump.png" << std::endl;
+  auto &rm = ResourceManager::getInstance();
 
-  activeTexture = &textCharIdle;
-  spChar.emplace(textCharIdle);
+  textCharIdle = &rm.getTexture("./assets/characters/1 Woodcutter/Woodcutter_idle.png");
+  textCharRun = &rm.getTexture("./assets/characters/1 Woodcutter/Woodcutter_run.png");
+  textCharAtk = &rm.getTexture("./assets/characters/1 Woodcutter/Woodcutter_attack1.png");
+  textCharJump = &rm.getTexture("./assets/characters/1 Woodcutter/Woodcutter_jump.png");
+  textCharHurt = &rm.getTexture("./assets/characters/1 Woodcutter/Woodcutter_hurt.png");
+  textCharDeath = &rm.getTexture("./assets/characters/1 Woodcutter/Woodcutter_death.png");
+
+  activeTexture = textCharIdle;
+  spChar.emplace(*textCharIdle);
   spChar->setPosition(pos);
   isGrounded = (pos.y >= groundY);
 
   // Animacion inicial (asegura textureRect de 1 frame 48x48 desde el inicio)
-  charAnim.setAnim(&textCharIdle, 4, 0.1f);
+  charAnim.setAnim(textCharIdle, 4, 0.1f);
   charAnim.updateAnim(0.0f, faceR);
   spChar->setTextureRect(charAnim.uvRect);
 
@@ -31,37 +32,126 @@ Character::Character(const sf::Vector2f &pos)
   body.setFillColor(sf::Color::Transparent);
 }
 
+void Character::setActiveTexture(const sf::Texture *texture)
+{
+  if (activeTexture != texture)
+  {
+    activeTexture = texture;
+    spChar->setTexture(*activeTexture);
+  }
+}
+
+bool Character::takeDamage(int amount)
+{
+  if (amount <= 0 || isInvulnerable())
+    return false;
+
+  hp = std::max(0, hp - amount);
+  isAttacking = false;
+
+  if (hp > 0)
+  {
+    invulnerableTimer = invulnerableDuration;
+    hurtTimer = hurtDuration;
+    setActiveTexture(textCharHurt);
+    charAnim.setAnim(textCharHurt, 3, 0.08f);
+    charAnim.reset();
+    charAnim.updateAnim(0.0f, faceR, true, false);
+    spChar->setTextureRect(charAnim.uvRect);
+  }
+  else
+  {
+    dead = true;
+    invulnerableTimer = 0.0f;
+    hurtTimer = 0.0f;
+    deathTimer = deathDuration;
+    velocity.x = 0.0f;
+    spChar->setColor(sf::Color::White);
+    setActiveTexture(textCharDeath);
+    charAnim.setAnim(textCharDeath, 6, 0.12f);
+    charAnim.reset();
+    charAnim.updateAnim(0.0f, faceR, true, false);
+    spChar->setTextureRect(charAnim.uvRect);
+  }
+
+  return true;
+}
+
 void Character::update(float elapsed)
 {
-  // Eje horizontal desacoplado (funciona en el suelo, en el aire y atacando)
+  // Temporizadores de combate y estado
+  if (attackCooldownTimer > 0.0f)
+    attackCooldownTimer = std::max(0.0f, attackCooldownTimer - elapsed);
+
+  if (hurtTimer > 0.0f)
+    hurtTimer = std::max(0.0f, hurtTimer - elapsed);
+
+  if (invulnerableTimer > 0.0f && !dead)
+  {
+    invulnerableTimer = std::max(0.0f, invulnerableTimer - elapsed);
+    if (invulnerableTimer > 0.0f)
+    {
+      const bool blinkDim = (static_cast<int>(invulnerableTimer * 16.0f) % 2) == 0;
+      const std::uint8_t alpha = blinkDim ? 90 : 255;
+      spChar->setColor(sf::Color(255, 255, 255, alpha));
+    }
+    else
+    {
+      spChar->setColor(sf::Color::White);
+    }
+  }
+
   float moveDir = 0.0f;
-  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) ||
-      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
+  if (!dead)
   {
-    moveDir -= 1.0f;
+    // Eje horizontal desacoplado (funciona en suelo, en aire y atacando)
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) ||
+        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
+    {
+      moveDir -= 1.0f;
+    }
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) ||
+        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+    {
+      moveDir += 1.0f;
+    }
+
+    velocity.x = moveDir * moveSpeed;
+    if (moveDir < 0.0f)
+      faceR = false;
+    else if (moveDir > 0.0f)
+      faceR = true;
+
+    // Eje vertical desacoplado: impulso de salto solo si esta en el suelo
+    const bool jumpPressed =
+        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) ||
+        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up) ||
+        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space);
+
+    if (jumpPressed && isGrounded)
+    {
+      velocity.y = jumpSpeed;
+      isGrounded = false;
+    }
+
+    // Disparo de ataque con cooldown sin bloquear el movimiento
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::J) &&
+        !isAttacking &&
+        attackCooldownTimer <= 0.0f &&
+        hurtTimer <= 0.0f)
+    {
+      isAttacking = true;
+      attackCooldownTimer = attackCooldownDuration;
+      setActiveTexture(textCharAtk);
+      charAnim.setAnim(textCharAtk, 6, attackFrameTime);
+      charAnim.reset();
+    }
   }
-  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) ||
-      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+  else
   {
-    moveDir += 1.0f;
-  }
-
-  velocity.x = moveDir * moveSpeed;
-  if (moveDir < 0.0f)
-    faceR = false;
-  else if (moveDir > 0.0f)
-    faceR = true;
-
-  // Eje vertical desacoplado: impulso de salto solo si esta en el suelo
-  const bool jumpPressed =
-      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) ||
-      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up) ||
-      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space);
-
-  if (jumpPressed && isGrounded)
-  {
-    velocity.y = jumpSpeed;
-    isGrounded = false;
+    velocity.x = 0.0f;
+    if (deathTimer > 0.0f)
+      deathTimer = std::max(0.0f, deathTimer - elapsed);
   }
 
   // Gravedad independiente de FPS
@@ -71,13 +161,11 @@ void Character::update(float elapsed)
   sf::Vector2f charPos = spChar->getPosition();
   charPos += velocity * elapsed;
 
-  // Limites horizontales
   if (charPos.x < 0.0f)
     charPos.x = 0.0f;
   else if (charPos.x > maxX)
     charPos.x = maxX;
 
-  // Techo y suelo (y = 210)
   if (charPos.y < 0.0f)
   {
     charPos.y = 0.0f;
@@ -98,34 +186,48 @@ void Character::update(float elapsed)
 
   spChar->setPosition(charPos);
 
-  // Accion de ataque independiente del movimiento y seleccion de animacion
-  const bool attacking = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::J);
-  const sf::Texture *targetTexture = &textCharIdle;
-  int targetFrames = 4;
-
-  if (attacking)
+  // Seleccion y actualizacion de animacion por prioridad de estado
+  if (dead)
   {
-    targetTexture = &textCharAtk;
-    targetFrames = 6;
+    setActiveTexture(textCharDeath);
+    charAnim.setAnim(textCharDeath, 6, 0.12f);
+    charAnim.updateAnim(elapsed, faceR, true, false);
+  }
+  else if (hurtTimer > 0.0f)
+  {
+    setActiveTexture(textCharHurt);
+    charAnim.setAnim(textCharHurt, 3, 0.08f);
+    charAnim.updateAnim(elapsed, faceR, true, false);
+  }
+  else if (isAttacking)
+  {
+    setActiveTexture(textCharAtk);
+    charAnim.setAnim(textCharAtk, 6, attackFrameTime);
+    charAnim.updateAnim(elapsed, faceR, true, false);
+    if (charAnim.isFinished())
+    {
+      isAttacking = false;
+    }
   }
   else if (!isGrounded)
   {
-    targetTexture = &textCharJump;
-    targetFrames = 6;
+    setActiveTexture(textCharJump);
+    charAnim.setAnim(textCharJump, 6, 0.1f);
+    charAnim.updateAnim(elapsed, faceR, true, true);
   }
   else if (moveDir != 0.0f)
   {
-    targetTexture = &textCharRun;
-    targetFrames = 6;
+    setActiveTexture(textCharRun);
+    charAnim.setAnim(textCharRun, 6, 0.1f);
+    charAnim.updateAnim(elapsed, faceR, true, true);
+  }
+  else
+  {
+    setActiveTexture(textCharIdle);
+    charAnim.setAnim(textCharIdle, 4, 0.1f);
+    charAnim.updateAnim(elapsed, faceR, true, true);
   }
 
-  if (activeTexture != targetTexture)
-  {
-    activeTexture = targetTexture;
-    spChar->setTexture(*activeTexture);
-  }
-  charAnim.setAnim(activeTexture, targetFrames, 0.1f);
-  charAnim.updateAnim(elapsed, faceR);
   spChar->setTextureRect(charAnim.uvRect);
 
   const sf::FloatRect hitbox = getHitbox();
@@ -164,6 +266,29 @@ sf::FloatRect Character::getHitbox() const
       : bounds.position.x + (bounds.size.x - nativeOffsetX - hitboxWidth);
 
   return sf::FloatRect({left, bounds.position.y + offsetY}, {hitboxWidth, hitboxHeight});
+}
+
+std::optional<sf::FloatRect> Character::getAttackHitbox() const
+{
+  // Frames activos del golpe de hacha en Woodcutter_attack1.png: indices 3 y 4
+  if (!isAttacking || dead || hurtTimer > 0.0f || activeTexture != textCharAtk)
+    return std::nullopt;
+
+  const int frame = charAnim.getCurrentFrame();
+  if (frame < 3 || frame > 4)
+    return std::nullopt;
+
+  const sf::FloatRect bounds = spChar->getGlobalBounds();
+  constexpr float nativeOffsetX = 22.0f;
+  constexpr float offsetY = 12.0f;
+  constexpr float attackWidth = 26.0f;
+  constexpr float attackHeight = 34.0f;
+
+  const float left = faceR
+      ? bounds.position.x + nativeOffsetX
+      : bounds.position.x + (bounds.size.x - nativeOffsetX - attackWidth);
+
+  return sf::FloatRect({left, bounds.position.y + offsetY}, {attackWidth, attackHeight});
 }
 
 bool Character::collidesWithEnemy(const Enemy *e) const

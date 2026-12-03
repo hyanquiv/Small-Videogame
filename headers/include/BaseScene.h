@@ -16,6 +16,10 @@ class BaseScene
   std::vector<std::unique_ptr<Entity>> entities;
   std::vector<Entity *> to_delete;
 
+protected:
+  // Procesa las eliminaciones diferidas pendientes liberando memoria via unique_ptr
+  void flushRemovals();
+
 public:
   virtual ~BaseScene() = default;
 
@@ -28,7 +32,7 @@ public:
   // agrega un nuevo actor a la escena (transfiere propiedad)
   void add(std::unique_ptr<Entity>);
 
-  // marca un actor para eliminacion diferida al final de update()
+  // marca un actor para eliminacion diferida
   void remove(Entity *e);
 };
 

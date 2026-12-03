@@ -13,7 +13,7 @@
 class Enemy : public Entity
 {
 private:
-  sf::Texture textEnemy;
+  const sf::Texture *textEnemy = nullptr; // gestionada por ResourceManager
   std::optional<sf::Sprite> spEnemy;
   // Velocidad del enemigo en px/s
   sf::Vector2f vellEnemy{0.0f, 0.0f};

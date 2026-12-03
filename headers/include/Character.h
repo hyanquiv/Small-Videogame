@@ -16,12 +16,17 @@ class Character : public Entity
 {
 private:
   sf::RectangleShape body;
-  sf::Texture textCharIdle;
-  sf::Texture textCharRun;
-  sf::Texture textCharAtk;
-  sf::Texture textCharJump;
-  std::optional<sf::Sprite> spChar;
+
+  // Texturas compartidas gestionadas por ResourceManager
+  const sf::Texture *textCharIdle = nullptr;
+  const sf::Texture *textCharRun = nullptr;
+  const sf::Texture *textCharAtk = nullptr;
+  const sf::Texture *textCharJump = nullptr;
+  const sf::Texture *textCharHurt = nullptr;
+  const sf::Texture *textCharDeath = nullptr;
   const sf::Texture *activeTexture = nullptr;
+
+  std::optional<sf::Sprite> spChar;
 
   // Fisica independiente de FPS (px/s y px/s^2)
   sf::Vector2f velocity{0.0f, 0.0f};
@@ -32,19 +37,48 @@ private:
   static constexpr float groundY = 210.0f;
   static constexpr float maxX = 528.0f; // 576 - 48
 
+  // Combate y vida (HP)
+  static constexpr int maxHP = 3;
+  static constexpr float invulnerableDuration = 1.0f;
+  static constexpr float hurtDuration = 0.24f;
+  static constexpr float deathDuration = 0.85f;
+  static constexpr float attackCooldownDuration = 0.55f;
+  static constexpr float attackFrameTime = 0.065f;
+
+  int hp = maxHP;
+  float invulnerableTimer = 0.0f;
+  float hurtTimer = 0.0f;
+  float deathTimer = 0.0f;
+  float attackCooldownTimer = 0.0f;
+  bool isAttacking = false;
+  bool dead = false;
+
   // Animacion
   Animation charAnim;
   bool faceR = true;
 
+  void setActiveTexture(const sf::Texture *texture);
+
 public:
   explicit Character(const sf::Vector2f &);
+
   // Manejo de escena
   void update(float elapsed) override;
   void draw(sf::RenderWindow &) override;
+
+  // Combate y vida
+  bool takeDamage(int amount = 1);
+  int getHP() const { return hp; }
+  int getMaxHP() const { return maxHP; }
+  bool isInvulnerable() const { return invulnerableTimer > 0.0f || dead; }
+  bool isDead() const { return dead; }
+  bool isDeathAnimFinished() const { return dead && deathTimer <= 0.0f; }
+
   // Consultas de estado y colision
   sf::Sprite getSprite() const;
   sf::Vector2f getPosition() const;
   sf::FloatRect getHitbox() const;
+  std::optional<sf::FloatRect> getAttackHitbox() const;
   bool collidesWithEnemy(const Enemy *) const;
 };
 

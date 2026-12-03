@@ -2,12 +2,8 @@
 #include <algorithm>
 #include <utility>
 
-void BaseScene::update(float elapsed)
+void BaseScene::flushRemovals()
 {
-  for (const auto &e : entities)
-    e->update(elapsed);
-
-  // elimina actores diferidos liberando su memoria via unique_ptr
   for (Entity *d : to_delete)
   {
     auto it = std::find_if(
@@ -18,6 +14,14 @@ void BaseScene::update(float elapsed)
       entities.erase(it);
   }
   to_delete.clear();
+}
+
+void BaseScene::update(float elapsed)
+{
+  for (const auto &e : entities)
+    e->update(elapsed);
+
+  flushRemovals();
 }
 
 void BaseScene::draw(sf::RenderWindow &w)
