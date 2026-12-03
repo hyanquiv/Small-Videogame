@@ -41,6 +41,7 @@ add_executable(JungleArcade
   src/Animation.cpp
   src/BaseScene.cpp
   src/Character.cpp
+  src/CharacterSelectScene.cpp
   src/Collider.cpp
   src/EndScene.cpp
   src/Enemy.cpp

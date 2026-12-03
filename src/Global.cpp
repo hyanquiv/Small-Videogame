@@ -3,6 +3,7 @@
 #include <iostream>
 
 int Global::highScore = 0;
+CharacterType Global::selectedCharacter = CharacterType::Woodcutter;
 
 void Global::loadHighScore()
 {

@@ -4,27 +4,38 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <utility>
 #include <SFML/Window/Keyboard.hpp>
 
-Character::Character(const sf::Vector2f &pos, const std::vector<Terrain> *worldTerrains)
-    : terrains(worldTerrains)
+Character::Character(const sf::Vector2f &pos,
+                     CharacterType characterType,
+                     const std::vector<Terrain> *worldTerrains)
+    : config(&getCharacterConfig(characterType)),
+      terrains(worldTerrains),
+      hp(config->maxHP),
+      maxHP(config->maxHP)
 {
   auto &rm = ResourceManager::getInstance();
 
-  textCharIdle = &rm.getTexture("./assets/characters/1 Woodcutter/Woodcutter_idle.png");
-  textCharRun = &rm.getTexture("./assets/characters/1 Woodcutter/Woodcutter_run.png");
-  textCharAtk = &rm.getTexture("./assets/characters/1 Woodcutter/Woodcutter_attack1.png");
-  textCharJump = &rm.getTexture("./assets/characters/1 Woodcutter/Woodcutter_jump.png");
-  textCharHurt = &rm.getTexture("./assets/characters/1 Woodcutter/Woodcutter_hurt.png");
-  textCharDeath = &rm.getTexture("./assets/characters/1 Woodcutter/Woodcutter_death.png");
+  textCharIdle = &rm.getTexture(config->idlePath);
+  textCharRun = &rm.getTexture(config->runPath);
+  textCharAtk = &rm.getTexture(config->attackPath);
+  textCharJump = &rm.getTexture(config->jumpPath);
+  textCharHurt = &rm.getTexture(config->hurtPath);
+  textCharDeath = &rm.getTexture(config->deathPath);
+
+  if (config->hasSteamEffect)
+  {
+    steamTexture = &rm.getTexture(config->steamEffectPath);
+  }
 
   activeTexture = textCharIdle;
   spChar.emplace(*textCharIdle);
   spChar->setPosition(pos);
-  isGrounded = (pos.y + feetOffsetY >= defaultGroundTopY);
+  isGrounded = (pos.y + config->feetOffsetY >= defaultGroundTopY);
 
   // Animacion inicial (asegura textureRect de 1 frame 48x48 desde el inicio)
-  charAnim.setAnim(textCharIdle, 4, 0.1f);
+  charAnim.setAnim(textCharIdle, config->idleFrames, 0.1f);
   charAnim.updateAnim(0.0f, faceR);
   spChar->setTextureRect(charAnim.uvRect);
 
@@ -42,6 +53,23 @@ void Character::setActiveTexture(const sf::Texture *texture)
     activeTexture = texture;
     spChar->setTexture(*activeTexture);
   }
+}
+
+void Character::spawnSteamPuff(const sf::Vector2f &pos, const sf::Vector2f &vel, float scale)
+{
+  if (steamTexture == nullptr || config->steamEffectFrames <= 0)
+    return;
+
+  SteamPuff puff{
+      sf::Sprite(*steamTexture),
+      Animation(steamTexture, config->steamEffectFrames, 0.085f),
+      vel};
+  puff.anim.updateAnim(0.0f, faceR, true, false);
+  puff.sprite.setTextureRect(puff.anim.uvRect);
+  puff.sprite.setOrigin({14.0f, 7.0f}); // centro de 1 frame (28x14)
+  puff.sprite.setScale({scale, scale});
+  puff.sprite.setPosition(pos);
+  steamPuffs.push_back(std::move(puff));
 }
 
 void Character::displace(float dx)
@@ -94,7 +122,7 @@ bool Character::takeDamage(int amount)
     invulnerableTimer = invulnerableDuration;
     hurtTimer = hurtDuration;
     setActiveTexture(textCharHurt);
-    charAnim.setAnim(textCharHurt, 3, 0.08f);
+    charAnim.setAnim(textCharHurt, config->hurtFrames, 0.08f);
     charAnim.reset();
     charAnim.updateAnim(0.0f, faceR, true, false);
     spChar->setTextureRect(charAnim.uvRect);
@@ -109,7 +137,7 @@ bool Character::takeDamage(int amount)
     knockbackVelocity = {0.0f, 0.0f};
     spChar->setColor(sf::Color::White);
     setActiveTexture(textCharDeath);
-    charAnim.setAnim(textCharDeath, 6, 0.12f);
+    charAnim.setAnim(textCharDeath, config->deathFrames, 0.12f);
     charAnim.reset();
     charAnim.updateAnim(0.0f, faceR, true, false);
     spChar->setTextureRect(charAnim.uvRect);
@@ -126,6 +154,9 @@ void Character::update(float elapsed)
 
   if (hurtTimer > 0.0f)
     hurtTimer = std::max(0.0f, hurtTimer - elapsed);
+
+  if (runSteamTimer > 0.0f)
+    runSteamTimer = std::max(0.0f, runSteamTimer - elapsed);
 
   if (invulnerableTimer > 0.0f && !dead)
   {
@@ -158,7 +189,7 @@ void Character::update(float elapsed)
       moveDir += 1.0f;
     }
 
-    velocity.x = moveDir * moveSpeed;
+    velocity.x = moveDir * config->moveSpeed;
     // Mantiene la orientacion automatica hacia el atacante durante el retroceso de dano
     if (hurtTimer <= 0.0f)
     {
@@ -179,21 +210,28 @@ void Character::update(float elapsed)
 
     if (jumpPressed && isGrounded)
     {
-      velocity.y = jumpSpeed;
+      velocity.y = config->jumpSpeed;
       isGrounded = false;
     }
 
-    // Disparo de ataque con cooldown sin bloquear el movimiento
+    // Disparo de ataque con cooldown especifico del personaje sin bloquear el movimiento
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::J) &&
         !isAttacking &&
         attackCooldownTimer <= 0.0f &&
         hurtTimer <= 0.0f)
     {
       isAttacking = true;
-      attackCooldownTimer = attackCooldownDuration;
+      attackCooldownTimer = config->attackCooldown;
       setActiveTexture(textCharAtk);
-      charAnim.setAnim(textCharAtk, 6, attackFrameTime);
+      charAnim.setAnim(textCharAtk, config->attackFrames, config->attackFrameTime);
       charAnim.reset();
+
+      if (config->hasSteamEffect)
+      {
+        const sf::Vector2f center = getCenter();
+        const float dir = faceR ? 1.0f : -1.0f;
+        spawnSteamPuff({center.x + dir * 18.0f, center.y - 4.0f}, {dir * 40.0f, -26.0f}, 1.35f);
+      }
     }
   }
   else
@@ -282,7 +320,7 @@ void Character::update(float elapsed)
 
     if (landed)
     {
-      charPos.y = bestSurfaceTop - feetOffsetY;
+      charPos.y = bestSurfaceTop - config->feetOffsetY;
       velocity.y = 0.0f;
       isGrounded = true;
       spChar->setPosition(charPos);
@@ -290,7 +328,7 @@ void Character::update(float elapsed)
   }
   else
   {
-    const float fallbackY = defaultGroundTopY - feetOffsetY;
+    const float fallbackY = defaultGroundTopY - config->feetOffsetY;
     if (charPos.y >= fallbackY)
     {
       charPos.y = fallbackY;
@@ -300,23 +338,45 @@ void Character::update(float elapsed)
     }
   }
 
+  // Efecto de vapor de SteamMan al correr
+  if (config->hasSteamEffect && !dead && isGrounded && moveDir != 0.0f && runSteamTimer <= 0.0f)
+  {
+    const sf::Vector2f center = getCenter();
+    spawnSteamPuff({center.x - moveDir * 10.0f, center.y - 8.0f}, {-moveDir * 24.0f, -34.0f}, 1.1f);
+    runSteamTimer = 0.25f;
+  }
+
+  // Actualiza y limpia particulas de vapor activas
+  for (auto &puff : steamPuffs)
+  {
+    puff.sprite.move(puff.velocity * elapsed);
+    puff.anim.updateAnim(elapsed, faceR, true, false);
+    puff.sprite.setTextureRect(puff.anim.uvRect);
+  }
+  steamPuffs.erase(
+      std::remove_if(
+          steamPuffs.begin(),
+          steamPuffs.end(),
+          [](const SteamPuff &puff) { return puff.anim.isFinished(); }),
+      steamPuffs.end());
+
   // Seleccion y actualizacion de animacion por prioridad de estado
   if (dead)
   {
     setActiveTexture(textCharDeath);
-    charAnim.setAnim(textCharDeath, 6, 0.12f);
+    charAnim.setAnim(textCharDeath, config->deathFrames, 0.12f);
     charAnim.updateAnim(elapsed, faceR, true, false);
   }
   else if (hurtTimer > 0.0f)
   {
     setActiveTexture(textCharHurt);
-    charAnim.setAnim(textCharHurt, 3, 0.08f);
+    charAnim.setAnim(textCharHurt, config->hurtFrames, 0.08f);
     charAnim.updateAnim(elapsed, faceR, true, false);
   }
   else if (isAttacking)
   {
     setActiveTexture(textCharAtk);
-    charAnim.setAnim(textCharAtk, 6, attackFrameTime);
+    charAnim.setAnim(textCharAtk, config->attackFrames, config->attackFrameTime);
     charAnim.updateAnim(elapsed, faceR, true, false);
     if (charAnim.isFinished())
     {
@@ -326,19 +386,19 @@ void Character::update(float elapsed)
   else if (!isGrounded)
   {
     setActiveTexture(textCharJump);
-    charAnim.setAnim(textCharJump, 6, 0.1f);
+    charAnim.setAnim(textCharJump, config->jumpFrames, 0.1f);
     charAnim.updateAnim(elapsed, faceR, true, true);
   }
   else if (moveDir != 0.0f)
   {
     setActiveTexture(textCharRun);
-    charAnim.setAnim(textCharRun, 6, 0.1f);
+    charAnim.setAnim(textCharRun, config->runFrames, 0.1f);
     charAnim.updateAnim(elapsed, faceR, true, true);
   }
   else
   {
     setActiveTexture(textCharIdle);
-    charAnim.setAnim(textCharIdle, 4, 0.1f);
+    charAnim.setAnim(textCharIdle, config->idleFrames, 0.1f);
     charAnim.updateAnim(elapsed, faceR, true, true);
   }
 
@@ -354,6 +414,8 @@ void Character::draw(sf::RenderWindow &window)
   window.draw(body);
   if (spChar)
     window.draw(*spChar);
+  for (const auto &puff : steamPuffs)
+    window.draw(puff.sprite);
 }
 
 sf::Sprite Character::getSprite() const
@@ -375,40 +437,32 @@ sf::Vector2f Character::getCenter() const
 sf::FloatRect Character::getHitbox() const
 {
   const sf::FloatRect bounds = spChar->getGlobalBounds();
-  // En Woodcutter (48x48, mira nativamente a la derecha), el cuerpo ocupa x=[6..24], y=[17..47]
-  constexpr float nativeOffsetX = 6.0f;
-  constexpr float offsetY = 17.0f;
-  constexpr float hitboxWidth = 18.0f;
-  constexpr float hitboxHeight = 30.0f;
-
   const float left = faceR
-      ? bounds.position.x + nativeOffsetX
-      : bounds.position.x + (bounds.size.x - nativeOffsetX - hitboxWidth);
+      ? bounds.position.x + config->hitboxOffsetX
+      : bounds.position.x + (bounds.size.x - config->hitboxOffsetX - config->hitboxWidth);
 
-  return sf::FloatRect({left, bounds.position.y + offsetY}, {hitboxWidth, hitboxHeight});
+  return sf::FloatRect(
+      {left, bounds.position.y + config->hitboxOffsetY},
+      {config->hitboxWidth, config->hitboxHeight});
 }
 
 std::optional<sf::FloatRect> Character::getAttackHitbox() const
 {
-  // Frames activos del golpe de hacha en Woodcutter_attack1.png: indices 3 y 4
   if (!isAttacking || dead || hurtTimer > 0.0f || activeTexture != textCharAtk)
     return std::nullopt;
 
   const int frame = charAnim.getCurrentFrame();
-  if (frame < 3 || frame > 4)
+  if (frame < config->activeAttackStartFrame || frame > config->activeAttackEndFrame)
     return std::nullopt;
 
   const sf::FloatRect bounds = spChar->getGlobalBounds();
-  constexpr float nativeOffsetX = 22.0f;
-  constexpr float offsetY = 12.0f;
-  constexpr float attackWidth = 26.0f;
-  constexpr float attackHeight = 34.0f;
-
   const float left = faceR
-      ? bounds.position.x + nativeOffsetX
-      : bounds.position.x + (bounds.size.x - nativeOffsetX - attackWidth);
+      ? bounds.position.x + config->attackOffsetX
+      : bounds.position.x + (bounds.size.x - config->attackOffsetX - config->attackWidth);
 
-  return sf::FloatRect({left, bounds.position.y + offsetY}, {attackWidth, attackHeight});
+  return sf::FloatRect(
+      {left, bounds.position.y + config->attackOffsetY},
+      {config->attackWidth, config->attackHeight});
 }
 
 bool Character::collidesWithEnemy(const Enemy *e) const

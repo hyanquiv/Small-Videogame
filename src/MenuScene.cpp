@@ -1,7 +1,7 @@
 #include "../headers/include/MenuScene.h"
+#include "../headers/include/CharacterSelectScene.h"
 #include "../headers/include/Game.h"
 #include "../headers/include/Global.h"
-#include "../headers/include/PlayScene.h"
 #include "../headers/include/ResourceManager.h"
 #include <iostream>
 #include <memory>
@@ -167,7 +167,7 @@ void MenuScene::update(float /*elapsed*/)
   {
     if (selectedIndex == 0)
     {
-      Game::getInstance().switchScene(std::make_unique<PlayScene>());
+      Game::getInstance().switchScene(std::make_unique<CharacterSelectScene>());
     }
     else if (selectedIndex == 1)
     {

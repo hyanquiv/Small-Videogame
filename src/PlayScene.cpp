@@ -33,8 +33,11 @@ PlayScene::PlayScene()
   bossNameText->setOutlineColor(sf::Color::Black);
   bossNameText->setOutlineThickness(1.0f);
 
-  // Crea al jugador sobre el suelo (y = 260 - 47 = 213)
-  auto character = std::make_unique<Character>(sf::Vector2f{100.0f, 213.0f}, &terrains);
+  // Crea al personaje seleccionado sobre el suelo (y = 260 - 47 = 213)
+  auto character = std::make_unique<Character>(
+      sf::Vector2f{100.0f, 213.0f},
+      Global::selectedCharacter,
+      &terrains);
   player = character.get();
   add(std::move(character));
 
@@ -269,7 +272,7 @@ void PlayScene::update(float elapsed)
               enemyBox.position.y + enemyBox.size.y * 0.5f};
           const float knockDir = (enemyCenter.x >= playerCenter.x) ? 1.0f : -1.0f;
 
-          if (enemy->takeDamage(1, knockDir))
+          if (enemy->takeDamage(player->getAttackDamage(), knockDir))
           {
             spawnDustEffect(enemyCenter, enemy->isBoss() ? 2.1f : 1.6f);
             if (enemy->isDying())

@@ -8,7 +8,7 @@ Tras la modernización y las Fases 1, 2 y 3, el proyecto cuenta con:
 - **Lenguaje:** C++17 (`CMAKE_CXX_STANDARD 17`, sin extensiones propietarias, compilación limpia con `-Wall -Wextra`).
 - **Motor multimedia:** **SFML 3.0** (`SFML::Graphics`, `SFML::Window`, `SFML::System`, `SFML::Audio`).
 - **Sistema de compilación:** **CMake** (`CMakeLists.txt`), con detección automática de SFML 3 (`find_package`) y respaldo automático con `FetchContent` (`SFML 3.0.0`).
-- **Arquitectura y jugabilidad:** Gestión de memoria con `std::unique_ptr`, caché centralizada (`ResourceManager`), menú visual *Swamp Escape* con música y récords persistentes (`./highscore.dat`), escenario de pantano con parallax de 5 capas, suelo y plataformas one-way (`Terrain`/`Collider`), combate con `J`, sistema de vidas (`HP = 3`) y HUD, enemigos data-driven (`Vulture`, `Hyena`, `Scorpio`) y jefe de pantano (`Battle turtle`) cada 120 puntos con barra de vida.
+- **Arquitectura y jugabilidad:** Gestión de memoria con `std::unique_ptr`, caché centralizada (`ResourceManager`), menú visual *Swamp Escape* con música y récords persistentes (`./highscore.dat`), selección de personaje jugable (`Woodcutter`, `GraveRobber`, `SteamMan`) con estadísticas diferenciadas, escenario de pantano con parallax de 5 capas, suelo y plataformas one-way (`Terrain`/`Collider`), combate con `J`, sistema de vidas dinámico y HUD pixel art, enemigos data-driven (`Vulture`, `Hyena`, `Scorpio`) y jefe de pantano (`Battle turtle`) cada 120 puntos con barra de vida.
 
 ---
 
@@ -22,14 +22,16 @@ Small-Videogame/
 ├── headers/include/         # Cabeceras públicas (.h) desacopladas, con prefijos sf:: y std::
 │   ├── Animation.h          # Spritesheet horizontal, reinicio seguro, orientación nativa y soporte one-shot
 │   ├── BaseScene.h          # Escena base polimórfica (entidades en std::unique_ptr y borrado diferido)
-│   ├── Character.h          # Jugador (plataformas one-way, combate J, HP=3, hurt, invulnerabilidad, knockback/displace, muerte)
+│   ├── Character.h          # Jugador data-driven (plataformas one-way, combate J, vapor SteamMan, HP dinámico, knockback/displace)
+│   ├── CharacterData.h      # Enum CharacterType y tabla CharacterConfig (Woodcutter, GraveRobber, SteamMan)
+│   ├── CharacterSelectScene.h # Selector animado de 3 personajes con barras de stats (VIDA/VELOCIDAD/FUERZA) y retorno con ESC
 │   ├── Collider.h           # Colisionador AABB con origen superior izquierdo (sf::FloatRect) y resolución de aterrizaje
-│   ├── EndScene.h           # Pantalla de Game Over (Enter -> PlayScene, Escape -> MenuScene)
+│   ├── EndScene.h           # Pantalla de Game Over (Enter -> PlayScene conservando personaje, Escape -> MenuScene)
 │   ├── Enemy.h              # Sistema data-driven EnemyType (Vulture, Hyena, Scorpio, BattleTurtle) con IA, repulsión y animaciones
 │   ├── Entity.h             # Interfaz base abstracta de entidades
 │   ├── Game.h               # Singleton Meyers y game loop (60 FPS, dt acotado, quit(), limpieza de ResourceManager)
-│   ├── Global.h             # Estado global y persistencia de highScore en ./highscore.dat (<fstream>)
-│   ├── MenuScene.h          # Menú visual "Swamp Escape" (Play/Records/Exit, subvista de Records, MenuBGM.wav)
+│   ├── Global.h             # Estado global (highScore persistente en ./highscore.dat y selectedCharacter)
+│   ├── MenuScene.h          # Menú visual "Swamp Escape" (Play -> CharacterSelectScene, Records, Exit, MenuBGM.wav)
 │   ├── PlayScene.h          # Escenario parallax (5 capas), plataformas, props, oleadas, jefe cada 120 pts y HUD
 │   ├── ResourceManager.h    # Caché centralizada de sf::Texture y sf::Font con validación y std::runtime_error
 │   └── Terrain.h            # Generador de suelo y plataformas con tiles 32x32 vía ResourceManager y Collider
@@ -37,6 +39,7 @@ Small-Videogame/
 │   ├── Animation.cpp
 │   ├── BaseScene.cpp
 │   ├── Character.cpp
+│   ├── CharacterSelectScene.cpp
 │   ├── Collider.cpp
 │   ├── EndScene.cpp
 │   ├── Enemy.cpp
@@ -51,7 +54,10 @@ Small-Videogame/
 
 ### Flujo de Ejecución y Mecánicas
 1. `main.cpp` carga `./highscore.dat`, crea `MenuScene` y ejecuta `Game::create(sf::VideoMode({576, 324}), std::move(scene), "Swamp Escape")` dentro de un bloque `try/catch`.
-2. **Escenario y plataformas (`PlayScene`, `Terrain`, `Collider`):**
+2. **Selección de personaje (`CharacterSelectScene`, `CharacterData.h`, `Global::selectedCharacter`):**
+   - Al pulsar `PLAY` en `MenuScene`, se abre `CharacterSelectScene` mostrando a **Woodcutter** (`maxHP = 4`, `moveSpeed = 180`, `jumpSpeed = -420`, `attackDamage = 2`), **GraveRobber** (`maxHP = 3`, `moveSpeed = 235`, `jumpSpeed = -460`, `attackDamage = 1`, cooldown rápido `0.34 s`) y **SteamMan** (`maxHP = 3`, `moveSpeed = 155`, `jumpSpeed = -395`, `attackDamage = 3`, mayor alcance de ataque y efecto de vapor `SteamMan_steam_14x28.png`).
+   - Navegación con `A`/`D` o `Izquierda`/`Derecha` (animaciones `idle` en vivo y vista previa `attack1` al enfocar), confirmación con `Enter`/`Space` (guarda `Global::selectedCharacter` e inicia `PlayScene`) y regreso a `MenuScene` con `Escape`. Al reintentar desde `EndScene`, se conserva el personaje elegido.
+3. **Escenario y plataformas (`PlayScene`, `Terrain`, `Collider`):**
    - Fondo parallax de 5 capas (`Layers/1.png`–`5.png`) con desplazamiento horizontal suave en bucle vinculado a la posición X del jugador.
    - Suelo continuo en `y = 260` (18 tiles de `32x32`: `Tile_01/02/03` + fila inferior `Tile_12`, altura sólida `64 px`) y 3 plataformas elevadas one-way (`Tile_07/08/09`: izquierda `x=[48..176], y=196`, derecha `x=[400..528], y=196`, central `x=[224..352], y=132`).
    - El jugador (`Character`) atraviesa plataformas elevadas al saltar desde abajo (`velocity.y < 0`), aterriza al descender (`velocity.y >= 0`) y puede descender a través de ellas pulsando `S`/`Down`.
@@ -71,8 +77,9 @@ Small-Videogame/
   - `2 Background/Layers/1.png`–`5.png` (5 capas parallax `576x324`) y `Background.png` (menú/Game Over).
   - `1 Tiles/`: `Tile_01.png`, `Tile_02.png`, `Tile_03.png`, `Tile_12.png` (suelo), `Tile_07.png`, `Tile_08.png`, `Tile_09.png` (plataformas elevadas).
   - `3 Objects/`: `Willows/1.png`, `Trees/1.png`, `Trees/2.png`, `Bushes/1.png`, `Bushes/4.png`, `Bushes/5.png`, `Bushes/7.png`.
-- **Personaje (`assets/characters/1 Woodcutter/`):** `idle` (4f), `run` (6f), `jump` (6f), `attack1` (6f, frames activos 3-4), `hurt` (3f), `death` (6f).
-- **Efectos (`assets/characters/4 Effects/`):** `Run_dust_8x38.png` (6f de 38x8).
+- **Personajes (`assets/characters/`):**
+  - `1 Woodcutter/`, `2 GraveRobber/` y `3 SteamMan/`: `idle` (4f), `run` (6f), `jump` (6f), `attack1` (6f, frames activos 3-4), `hurt` (3f), `death` (6f).
+- **Efectos (`assets/characters/4 Effects/`):** `Run_dust_8x38.png` (6f de 38x8) y `SteamMan_steam_14x28.png` (4f de 28x14, vapor al atacar o correr con `SteamMan`).
 - **Enemigos (`assets/desert-enemys/`):** `4 Vulture/`, `2 Hyena/`, `3 Scorpio/` (cada uno con `walk`, `attack`, `hurt`, `death`, orientación nativa izquierda).
 - **Jefe (`assets/swamp-bosses/2 Battle turtle/`):** `Battle_turtle_walk.png`, `Battle_turtle_attack2.png`, `Battle_turtle_hurt.png`, `Battle_turtle_death.png` (`72x72`, orientación nativa izquierda).
 - **Fuentes (`assets/font/`):** `Cave-Story.ttf` y `pixelated.ttf`.
@@ -101,6 +108,9 @@ Small-Videogame/
 - **Pulido de HUD y colisión repelente:**
   - Corazones del HUD en `PlayScene` dibujados en estilo **pixel art nítido** (cuadrícula 9x8 / interior 7x6 en bloques `sf::RectangleShape` a escala entera 2x con borde oscuro y brillo blanco de 1 px; carmesí llenos y gris oscuro vacíos).
   - Colisión repelente con separación física inmediata de hitboxes (respetando `[0, 576]`, incluso mientras el jugador es invulnerable), knockback mutuo (`Character::displace()` / `Character::applyKnockback()` con `vx = ±260`, `vy = -140` y fricción rápida; `Enemy::displace()` / `Enemy::applyRepulsion()` en `-dirX`) y orientación automática de `faceR` hacia el atacante para contraatacar con `J`.
+- **Selector de personajes (`CharacterSelectScene` y `CharacterData.h`):**
+  - `Character` refactorizado a arquitectura data-driven con `CharacterType` (`Woodcutter`, `GraveRobber`, `SteamMan`), persistencia en `Global::selectedCharacter`, daño y vidas reflejados dinámicamente en combate y HUD, y efecto `SteamMan_steam_14x28.png` para `SteamMan`.
+  - Nueva escena `CharacterSelectScene` integrada entre `MenuScene` y `PlayScene` con tarjetas animadas en vivo, vista previa de ataque, barras de `VIDA`/`VELOCIDAD`/`FUERZA`, `MenuBGM.wav` y retorno con `Escape`.
 
 ### 4.5 Oportunidades de Mejora Futura
 - **Efectos de sonido (SFX):** Añadir `sf::SoundBuffer` en `ResourceManager` para salto, golpe de hacha, daño, derrota de enemigo y aparición de jefe.
