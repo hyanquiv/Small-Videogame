@@ -1,6 +1,7 @@
 #include "../headers/include/Character.h"
 #include "../headers/include/ResourceManager.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <SFML/Window/Keyboard.hpp>
@@ -43,6 +44,43 @@ void Character::setActiveTexture(const sf::Texture *texture)
   }
 }
 
+void Character::displace(float dx)
+{
+  if (!spChar || dx == 0.0f)
+    return;
+
+  sf::Vector2f pos = spChar->getPosition();
+  pos.x = std::clamp(pos.x + dx, 0.0f, maxX);
+  spChar->setPosition(pos);
+
+  const sf::FloatRect hitbox = getHitbox();
+  body.setSize(hitbox.size);
+  body.setPosition(hitbox.position);
+}
+
+void Character::applyKnockback(float dirX, float horizontalSpeed, float verticalImpulse, bool faceAttacker)
+{
+  if (dead)
+    return;
+
+  const float sign = (dirX >= 0.0f) ? 1.0f : -1.0f;
+  knockbackVelocity.x = sign * std::abs(horizontalSpeed);
+  velocity.y = verticalImpulse;
+  isGrounded = false;
+
+  if (faceAttacker)
+  {
+    faceR = (sign < 0.0f);
+    const bool isLoopingAnim = (!dead && hurtTimer <= 0.0f && !isAttacking);
+    charAnim.updateAnim(0.0f, faceR, true, isLoopingAnim);
+    spChar->setTextureRect(charAnim.uvRect);
+  }
+
+  const sf::FloatRect hitbox = getHitbox();
+  body.setSize(hitbox.size);
+  body.setPosition(hitbox.position);
+}
+
 bool Character::takeDamage(int amount)
 {
   if (amount <= 0 || isInvulnerable())
@@ -68,6 +106,7 @@ bool Character::takeDamage(int amount)
     hurtTimer = 0.0f;
     deathTimer = deathDuration;
     velocity.x = 0.0f;
+    knockbackVelocity = {0.0f, 0.0f};
     spChar->setColor(sf::Color::White);
     setActiveTexture(textCharDeath);
     charAnim.setAnim(textCharDeath, 6, 0.12f);
@@ -120,10 +159,14 @@ void Character::update(float elapsed)
     }
 
     velocity.x = moveDir * moveSpeed;
-    if (moveDir < 0.0f)
-      faceR = false;
-    else if (moveDir > 0.0f)
-      faceR = true;
+    // Mantiene la orientacion automatica hacia el atacante durante el retroceso de dano
+    if (hurtTimer <= 0.0f)
+    {
+      if (moveDir < 0.0f)
+        faceR = false;
+      else if (moveDir > 0.0f)
+        faceR = true;
+    }
 
     dropThrough = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S) ||
                   sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down);
@@ -156,6 +199,7 @@ void Character::update(float elapsed)
   else
   {
     velocity.x = 0.0f;
+    knockbackVelocity = {0.0f, 0.0f};
     if (deathTimer > 0.0f)
       deathTimer = std::max(0.0f, deathTimer - elapsed);
   }
@@ -164,16 +208,29 @@ void Character::update(float elapsed)
   const sf::FloatRect prevHitbox = getHitbox();
   const float prevBottom = prevHitbox.position.y + prevHitbox.size.y;
 
-  // Gravedad e integracion de posicion con dt (elapsed)
+  // Gravedad e integracion de posicion con dt (incluye velocidad de knockback)
   velocity.y += gravity * elapsed;
 
   sf::Vector2f charPos = spChar->getPosition();
-  charPos += velocity * elapsed;
+  charPos.x += (velocity.x + knockbackVelocity.x) * elapsed;
+  charPos.y += velocity.y * elapsed;
+
+  // Friccion rapida sobre knockbackVelocity.x
+  if (knockbackVelocity.x > 0.0f)
+    knockbackVelocity.x = std::max(0.0f, knockbackVelocity.x - knockbackFriction * elapsed);
+  else if (knockbackVelocity.x < 0.0f)
+    knockbackVelocity.x = std::min(0.0f, knockbackVelocity.x + knockbackFriction * elapsed);
 
   if (charPos.x < 0.0f)
+  {
     charPos.x = 0.0f;
+    knockbackVelocity.x = 0.0f;
+  }
   else if (charPos.x > maxX)
+  {
     charPos.x = maxX;
+    knockbackVelocity.x = 0.0f;
+  }
 
   if (charPos.y < 0.0f)
   {

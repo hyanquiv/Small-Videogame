@@ -22,10 +22,10 @@ Small-Videogame/
 ├── headers/include/         # Cabeceras públicas (.h) desacopladas, con prefijos sf:: y std::
 │   ├── Animation.h          # Spritesheet horizontal, reinicio seguro, orientación nativa y soporte one-shot
 │   ├── BaseScene.h          # Escena base polimórfica (entidades en std::unique_ptr y borrado diferido)
-│   ├── Character.h          # Jugador (física dt con plataformas one-way, combate J, HP=3, hurt, invulnerabilidad, muerte)
+│   ├── Character.h          # Jugador (plataformas one-way, combate J, HP=3, hurt, invulnerabilidad, knockback/displace, muerte)
 │   ├── Collider.h           # Colisionador AABB con origen superior izquierdo (sf::FloatRect) y resolución de aterrizaje
 │   ├── EndScene.h           # Pantalla de Game Over (Enter -> PlayScene, Escape -> MenuScene)
-│   ├── Enemy.h              # Sistema data-driven EnemyType (Vulture, Hyena, Scorpio, BattleTurtle) con IA y animaciones
+│   ├── Enemy.h              # Sistema data-driven EnemyType (Vulture, Hyena, Scorpio, BattleTurtle) con IA, repulsión y animaciones
 │   ├── Entity.h             # Interfaz base abstracta de entidades
 │   ├── Game.h               # Singleton Meyers y game loop (60 FPS, dt acotado, quit(), limpieza de ResourceManager)
 │   ├── Global.h             # Estado global y persistencia de highScore en ./highscore.dat (<fstream>)
@@ -98,6 +98,9 @@ Small-Videogame/
 - **Parallax y plataformas:** 5 capas parallax en bucle sin bordes negros; `Collider` y `Terrain` refactorizados con origen superior izquierdo (`sf::FloatRect`) y activados en `CMakeLists.txt`; suelo continuo y 3 plataformas elevadas one-way integradas en `Character` y `Enemy`; props estáticos del pantano.
 - **Enemigos data-driven (`EnemyType`):** Tabla de especificaciones (`EnemySpec`) soportando `Vulture` (volador), `Hyena` (perseguidor rápido con saltos) y `Scorpio` (patrullero resistente con `HP = 2`), con animaciones completas `walk`/`attack`/`hurt`/`death`, física terrestre e invulnerabilidad por golpe (`0.32 s`).
 - **Jefe de pantano (`BattleTurtle`):** Aparece cada múltiplo de `120` puntos, mayor tamaño/hitbox (`72x72` x `1.15`), `HP = 8`, ataque con embestida, barra de vida visible en la zona superior central del HUD y recompensa de `+100` puntos al caer.
+- **Pulido de HUD y colisión repelente:**
+  - Corazones del HUD en `PlayScene` dibujados en estilo **pixel art nítido** (cuadrícula 9x8 / interior 7x6 en bloques `sf::RectangleShape` a escala entera 2x con borde oscuro y brillo blanco de 1 px; carmesí llenos y gris oscuro vacíos).
+  - Colisión repelente con separación física inmediata de hitboxes (respetando `[0, 576]`, incluso mientras el jugador es invulnerable), knockback mutuo (`Character::displace()` / `Character::applyKnockback()` con `vx = ±260`, `vy = -140` y fricción rápida; `Enemy::displace()` / `Enemy::applyRepulsion()` en `-dirX`) y orientación automática de `faceR` hacia el atacante para contraatacar con `J`.
 
 ### 4.5 Oportunidades de Mejora Futura
 - **Efectos de sonido (SFX):** Añadir `sf::SoundBuffer` en `ResourceManager` para salto, golpe de hacha, daño, derrota de enemigo y aparición de jefe.

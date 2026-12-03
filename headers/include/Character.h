@@ -33,10 +33,12 @@ private:
 
   // Fisica independiente de FPS (px/s y px/s^2)
   sf::Vector2f velocity{0.0f, 0.0f};
+  sf::Vector2f knockbackVelocity{0.0f, 0.0f};
   bool isGrounded = true;
   static constexpr float moveSpeed = 180.0f;
   static constexpr float jumpSpeed = -420.0f;
   static constexpr float gravity = 980.0f;
+  static constexpr float knockbackFriction = 1400.0f;
   static constexpr float defaultGroundTopY = 260.0f;
   static constexpr float feetOffsetY = 47.0f; // offsetY(17) + hitboxHeight(30)
   static constexpr float maxX = 528.0f;       // 576 - 48
@@ -72,8 +74,14 @@ public:
   void update(float elapsed) override;
   void draw(sf::RenderWindow &) override;
 
-  // Combate y vida
+  // Combate, vida y separacion fisica / knockback
   bool takeDamage(int amount = 1);
+  void displace(float dx);
+  void applyKnockback(float dirX,
+                      float horizontalSpeed = 260.0f,
+                      float verticalImpulse = -140.0f,
+                      bool faceAttacker = true);
+
   int getHP() const { return hp; }
   int getMaxHP() const { return maxHP; }
   bool isInvulnerable() const { return invulnerableTimer > 0.0f || dead; }

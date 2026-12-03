@@ -226,6 +226,36 @@ void Enemy::setActiveTexture(const sf::Texture *texture)
   }
 }
 
+void Enemy::displace(float dx)
+{
+  if (!spEnemy || dx == 0.0f)
+    return;
+
+  const float maxX = std::max(0.0f, windowWidth - spEnemy->getGlobalBounds().size.x);
+  sf::Vector2f pos = spEnemy->getPosition();
+  pos.x = std::clamp(pos.x + dx, 0.0f, maxX);
+  spEnemy->setPosition(pos);
+}
+
+void Enemy::applyRepulsion(float pushDirX, float speed)
+{
+  if (dying)
+    return;
+
+  const float sign = (pushDirX >= 0.0f) ? 1.0f : -1.0f;
+  if (spec->isFlying)
+  {
+    velocity.x = sign * std::max(std::abs(velocity.x), std::abs(speed));
+    velocity.y = -std::max(std::abs(velocity.y) * 0.85f, 80.0f);
+    faceR = (velocity.x >= 0.0f);
+  }
+  else
+  {
+    recoilTimer = spec->isBoss ? 0.14f : 0.20f;
+    velocity.x = sign * (spec->isBoss ? 85.0f : std::abs(speed));
+  }
+}
+
 bool Enemy::takeDamage(int amount, float knockbackDirX)
 {
   if (amount <= 0 || dying || hitInvulnTimer > 0.0f)
@@ -328,7 +358,7 @@ void Enemy::updateGround(float elapsed, float maxX)
   const float dyToTarget = targetPos.y - centerY;
   const float absDx = std::abs(dxToTarget);
 
-  if (!dying && hurtTimer <= 0.0f)
+  if (!dying && hurtTimer <= 0.0f && recoilTimer <= 0.0f)
   {
     const float effectiveSpeed = spec->moveSpeed * (spec->isBoss ? 1.0f : speedMultiplier);
 
@@ -382,6 +412,15 @@ void Enemy::updateGround(float elapsed, float maxX)
   else if (dying)
   {
     velocity.x = 0.0f;
+  }
+  else
+  {
+    // Amortiguacion suave durante hurt o repulsion mutua
+    constexpr float recoilFriction = 450.0f;
+    if (velocity.x > 0.0f)
+      velocity.x = std::max(0.0f, velocity.x - recoilFriction * elapsed);
+    else if (velocity.x < 0.0f)
+      velocity.x = std::min(0.0f, velocity.x + recoilFriction * elapsed);
   }
 
   // Gravedad e integracion
@@ -509,6 +548,9 @@ void Enemy::update(float elapsed)
 
   if (hitInvulnTimer > 0.0f)
     hitInvulnTimer = std::max(0.0f, hitInvulnTimer - elapsed);
+
+  if (recoilTimer > 0.0f)
+    recoilTimer = std::max(0.0f, recoilTimer - elapsed);
 
   if (hurtTimer > 0.0f)
   {

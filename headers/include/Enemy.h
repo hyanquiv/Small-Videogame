@@ -53,6 +53,7 @@ private:
   float attackCooldownTimer = 0.0f;
   float hurtTimer = 0.0f;
   float hitInvulnTimer = 0.0f;
+  float recoilTimer = 0.0f;
   bool isAttacking = false;
   bool dying = false;
 
@@ -85,6 +86,8 @@ public:
 
   // Combate y consultas
   bool takeDamage(int amount = 1, float knockbackDirX = 0.0f);
+  void displace(float dx);
+  void applyRepulsion(float pushDirX, float speed = 130.0f);
   bool canDealDamage() const { return !dying && hurtTimer <= 0.0f; }
   bool isDying() const { return dying; }
   bool isDeathAnimFinished() const { return dying && enemyAnim.isFinished(); }

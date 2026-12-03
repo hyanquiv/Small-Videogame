@@ -9,8 +9,6 @@
 #include <memory>
 #include <sstream>
 #include <utility>
-#include <SFML/Graphics/CircleShape.hpp>
-#include <SFML/Graphics/ConvexShape.hpp>
 #include <SFML/Graphics/RectangleShape.hpp>
 
 PlayScene::PlayScene()
@@ -287,17 +285,53 @@ void PlayScene::update(float elapsed)
       }
     }
 
-    // Colision enemigo -> jugador
-    for (const Enemy *enemy : enemies)
+    // Colision repelente enemigo <-> jugador (separacion fisica inmediata + knockback mutuo,
+    // incluso mientras el jugador es invulnerable para evitar superposicion)
+    for (Enemy *enemy : enemies)
     {
-      if (player->collidesWithEnemy(enemy))
+      if (enemy->isDying())
+        continue;
+
+      const sf::FloatRect playerBox = player->getHitbox();
+      const sf::FloatRect enemyBox = enemy->getHitbox();
+      if (const auto intersection = playerBox.findIntersection(enemyBox))
       {
-        if (player->takeDamage(1))
+        const float playerCenterX = playerBox.position.x + playerBox.size.x * 0.5f;
+        const float enemyCenterX = enemyBox.position.x + enemyBox.size.x * 0.5f;
+        const float dirX = (playerCenterX >= enemyCenterX) ? 1.0f : -1.0f;
+
+        // 1. Separacion fisica inmediata respetando los limites de pantalla [0, 576]
+        const float totalSeparation = intersection->size.x + 2.0f;
+        const float halfSeparation = totalSeparation * 0.5f;
+
+        const float playerBeforeX = player->getHitbox().position.x;
+        player->displace(dirX * halfSeparation);
+        const float playerMoved = std::abs(player->getHitbox().position.x - playerBeforeX);
+
+        const float enemyNeeded = totalSeparation - playerMoved;
+        const float enemyBeforeX = enemy->getHitbox().position.x;
+        enemy->displace(-dirX * enemyNeeded);
+        const float enemyMoved = std::abs(enemy->getHitbox().position.x - enemyBeforeX);
+
+        const float remaining = totalSeparation - (playerMoved + enemyMoved);
+        if (remaining > 0.0f)
         {
-          if (player->isDead())
-          {
-            Global::updateHighScore(static_cast<int>(score));
-          }
+          player->displace(dirX * remaining);
+        }
+
+        // 2. Aplica dano si el enemigo puede danar y el jugador es vulnerable
+        const bool tookDamage = enemy->canDealDamage() && player->takeDamage(1);
+        if (tookDamage && player->isDead())
+        {
+          Global::updateHighScore(static_cast<int>(score));
+          break;
+        }
+
+        // 3. Knockback mutuo y orientacion automatica hacia el enemigo para contraatacar con J
+        if (!player->isDead())
+        {
+          player->applyKnockback(dirX, 260.0f, -140.0f, true);
+          enemy->applyRepulsion(-dirX, 130.0f);
         }
         break;
       }
@@ -346,31 +380,57 @@ void PlayScene::update(float elapsed)
 
 void PlayScene::drawHeart(sf::RenderWindow &window, const sf::Vector2f &pos, bool filled) const
 {
-  const sf::Color fillColor = filled ? sf::Color(225, 45, 60) : sf::Color(55, 55, 60, 190);
-  const sf::Color outlineColor(20, 15, 20, 230);
+  // Corazon pixel art nitido 9x8 (interior 7x6 + borde oscuro de 1 px + brillo blanco de 1 px)
+  static constexpr std::array<const char *, 8> pattern = {
+      ".OO...OO.",
+      "OHRO.ORRO",
+      "ORRRORRSO",
+      "ORRRRRRSO",
+      ".ORRRRSO.",
+      "..ORRSO..",
+      "...OSO...",
+      "....O...."};
 
-  auto drawShapeSet = [&](const sf::Vector2f &offset, const sf::Color &color, float expand) {
-    sf::CircleShape leftLobe(5.0f + expand);
-    leftLobe.setFillColor(color);
-    leftLobe.setPosition({pos.x + offset.x - expand, pos.y + offset.y - expand});
+  constexpr float pixelSize = 2.0f; // escala entera 2x -> 18x16 px
+  const float originX = std::floor(pos.x);
+  const float originY = std::floor(pos.y);
 
-    sf::CircleShape rightLobe(5.0f + expand);
-    rightLobe.setFillColor(color);
-    rightLobe.setPosition({pos.x + 8.0f + offset.x - expand, pos.y + offset.y - expand});
+  const sf::Color outlineColor(22, 14, 22, 240);
+  const sf::Color fillColor = filled ? sf::Color(220, 32, 52) : sf::Color(58, 56, 66, 215);
+  const sf::Color shadeColor = filled ? sf::Color(166, 18, 38) : sf::Color(42, 40, 48, 215);
+  const sf::Color shineColor = filled ? sf::Color(255, 242, 242) : sf::Color(74, 72, 82, 215);
 
-    sf::ConvexShape bottomTip(3);
-    bottomTip.setFillColor(color);
-    bottomTip.setPoint(0, {pos.x + 0.6f + offset.x - expand, pos.y + 7.2f + offset.y});
-    bottomTip.setPoint(1, {pos.x + 17.4f + offset.x + expand, pos.y + 7.2f + offset.y});
-    bottomTip.setPoint(2, {pos.x + 9.0f + offset.x, pos.y + 17.0f + offset.y + expand});
+  sf::RectangleShape pixel({pixelSize, pixelSize});
+  for (std::size_t row = 0; row < pattern.size(); ++row)
+  {
+    for (std::size_t col = 0; col < 9; ++col)
+    {
+      const char cell = pattern[row][col];
+      if (cell == '.')
+        continue;
 
-    window.draw(leftLobe);
-    window.draw(rightLobe);
-    window.draw(bottomTip);
-  };
+      switch (cell)
+      {
+        case 'O':
+          pixel.setFillColor(outlineColor);
+          break;
+        case 'H':
+          pixel.setFillColor(shineColor);
+          break;
+        case 'S':
+          pixel.setFillColor(shadeColor);
+          break;
+        case 'R':
+        default:
+          pixel.setFillColor(fillColor);
+          break;
+      }
 
-  drawShapeSet({0.0f, 0.0f}, outlineColor, 1.4f);
-  drawShapeSet({0.0f, 0.0f}, fillColor, 0.0f);
+      pixel.setPosition({originX + static_cast<float>(col) * pixelSize,
+                         originY + static_cast<float>(row) * pixelSize});
+      window.draw(pixel);
+    }
+  }
 }
 
 void PlayScene::drawBossHud(sf::RenderWindow &window) const
@@ -463,9 +523,11 @@ void PlayScene::draw(sf::RenderWindow &window)
   {
     const int maxHearts = player->getMaxHP();
     const int currentHP = player->getHP();
-    constexpr float heartSpacing = 24.0f;
-    const float startX = windowWidth - 14.0f - static_cast<float>(maxHearts) * heartSpacing + 6.0f;
-    constexpr float heartY = 12.0f;
+    constexpr float heartWidth = 18.0f;   // 9 * 2 px
+    constexpr float heartSpacing = 22.0f; // 4 px de separacion entera
+    const float totalWidth = static_cast<float>(maxHearts - 1) * heartSpacing + heartWidth;
+    const float startX = windowWidth - 12.0f - totalWidth;
+    constexpr float heartY = 10.0f;
 
     for (int i = 0; i < maxHearts; ++i)
     {
