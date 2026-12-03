@@ -107,3 +107,6 @@ $RECYCLE.BIN/
 #VSCode config
 .vscode
 # End of https://www.toptal.com/developers/gitignore/api/c++,linux,macos,windows
+
+# Build directory
+build/

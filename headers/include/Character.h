@@ -1,39 +1,51 @@
 #ifndef CHARACTER_H
 #define CHARACTER_H
 
-#include "./Entity.h"
-#include "../../src/Enemy.cpp"
-#include "../include/Collider.h"
-// Incluir enemy
-// Standart C+11 -> Sobreescribir una funcion de una clase base
+#include <optional>
+#include <SFML/Graphics/Rect.hpp>
+#include <SFML/Graphics/RectangleShape.hpp>
+#include <SFML/Graphics/RenderWindow.hpp>
+#include <SFML/Graphics/Sprite.hpp>
+#include <SFML/Graphics/Texture.hpp>
+#include <SFML/System/Vector2.hpp>
+#include "Entity.h"
+#include "Animation.h"
+#include "Enemy.h"
+
 class Character : public Entity
 {
 private:
-    RectangleShape body;
-    Sprite spChar;
-    Texture textCharIdle;
-    Texture textCharRun;
-    Texture textCharAtk;
-    Texture textCharJump;
-    //Estadisticas Personaje
-    const float charVel = 3.0;
-    unsigned int HP = 1000;
-    float jumpheight = 0.01f;
-    // Animacion
-    Animation charAnim;
-    float deltaTime = 0.0f;
-    Clock clock;
-    bool faceR;
+  sf::RectangleShape body;
+  sf::Texture textCharIdle;
+  sf::Texture textCharRun;
+  sf::Texture textCharAtk;
+  sf::Texture textCharJump;
+  std::optional<sf::Sprite> spChar;
+  const sf::Texture *activeTexture = nullptr;
+
+  // Fisica independiente de FPS (px/s y px/s^2)
+  sf::Vector2f velocity{0.0f, 0.0f};
+  bool isGrounded = true;
+  static constexpr float moveSpeed = 180.0f;
+  static constexpr float jumpSpeed = -420.0f;
+  static constexpr float gravity = 980.0f;
+  static constexpr float groundY = 210.0f;
+  static constexpr float maxX = 528.0f; // 576 - 48
+
+  // Animacion
+  Animation charAnim;
+  bool faceR = true;
 
 public:
-    Character(const Vector2f &);
-    // Manejo de escena
-    void update(float elapsed) override;
-    void draw(RenderWindow &) override;
-    // Metodo que devuelva el sprite
-    Sprite getSprite();
-    // Cuando colisiona con el enemigo
-    bool collidesWithEnemy(Enemy *);
+  explicit Character(const sf::Vector2f &);
+  // Manejo de escena
+  void update(float elapsed) override;
+  void draw(sf::RenderWindow &) override;
+  // Consultas de estado y colision
+  sf::Sprite getSprite() const;
+  sf::Vector2f getPosition() const;
+  sf::FloatRect getHitbox() const;
+  bool collidesWithEnemy(const Enemy *) const;
 };
 
 #endif

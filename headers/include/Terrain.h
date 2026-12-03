@@ -1,23 +1,28 @@
 #ifndef TERRAIN_H
 #define TERRAIN_H
 
-#include "../../src/Collider.cpp"
-using namespace sf;
+#include <optional>
+#include <SFML/Graphics/RectangleShape.hpp>
+#include <SFML/Graphics/RenderWindow.hpp>
+#include <SFML/Graphics/Sprite.hpp>
+#include <SFML/Graphics/Texture.hpp>
+#include <SFML/System/Vector2.hpp>
+#include "Collider.h"
 
 class Terrain
 {
 private:
-  RectangleShape body;
-  Texture terrText;
-  Sprite terrSp;
+  sf::RectangleShape body;
+  sf::Texture terrText;
+  std::optional<sf::Sprite> terrSp;
 
 public:
-  Terrain();
-  Terrain( Vector2f, Vector2f);
+  Terrain() = default;
+  Terrain(sf::Vector2f, sf::Vector2f);
   ~Terrain();
 
-  void Draw(RenderWindow &);
-  Collider getCollider() { return Collider(body);}
+  void Draw(sf::RenderWindow &);
+  Collider getCollider() { return Collider(body); }
 };
 
 #endif

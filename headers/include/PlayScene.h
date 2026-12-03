@@ -1,39 +1,40 @@
 #ifndef PLAYSCENE_H
 #define PLAYSCENE_H
 
-#include <vector>
+#include <optional>
 #include <string>
-#include <SFML/Audio.hpp>
-#include <SFML/Graphics/Texture.hpp>
+#include <vector>
+#include <SFML/Audio/Music.hpp>
 #include <SFML/Graphics/Font.hpp>
+#include <SFML/Graphics/RenderWindow.hpp>
+#include <SFML/Graphics/Sprite.hpp>
 #include <SFML/Graphics/Text.hpp>
-#include "../../src/Character.cpp"
-#include "../../src/Global.cpp"
-#include "./BaseScene.h"
-#include "./Enemy.h"
-
-using namespace std;
-using namespace sf;
+#include <SFML/Graphics/Texture.hpp>
+#include "BaseScene.h"
+#include "Character.h"
+#include "Enemy.h"
+#include "Global.h"
 
 class PlayScene : public BaseScene
 {
-    Character *player;      //nuestro personaje
-    vector<Enemy *> enemies;  //arreglo con enemigos
-    float minVel;           //Velocidad en la que un enemigo se creara
-    Clock timeToNewEnemy;    // tiempo para crear x enemigos
-    float score;            // puntaje
-    Text scoreText;         // texto para mostrar el puntaje
-    Font fontScoreText;     // fuente del texto
-    Texture textBackground; // textura del fondo
-    Sprite spBackground;    // sprite del fondo
-    Music bgm;
+  Character *player = nullptr;            // observador no propietario (propiedad en BaseScene)
+  std::vector<Enemy *> enemies;           // observadores no propietarios (propiedad en BaseScene)
+  float minVel = 150.0f;                  // velocidad base para nuevos enemigos (px/s)
+  float enemySpawnTimer = 0.0f;           // acumulador de tiempo para spawn de enemigos
+  float score = 0.0f;                     // puntaje
+  sf::Font fontScoreText;                 // fuente del texto
+  std::optional<sf::Text> scoreText;      // texto para mostrar el puntaje
+  sf::Texture textBackground;             // textura del fondo
+  std::optional<sf::Sprite> spBackground; // sprite del fondo
+  sf::Music bgm;
 
-    void createNewEnemy(float); // crear una nuevo enemigo
+  void createNewEnemy(float); // crear un nuevo enemigo
 
 public:
-    PlayScene();
-    void update(float);
-    void draw(RenderWindow &);
+  PlayScene();
+  ~PlayScene() override;
+  void update(float) override;
+  void draw(sf::RenderWindow &) override;
 };
 
 #endif

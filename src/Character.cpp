@@ -1,107 +1,174 @@
 #include "../headers/include/Character.h"
-#include "math.h"
+#include <iostream>
+#include <SFML/Window/Keyboard.hpp>
 
-Character::Character(const Vector2f &pos)
+Character::Character(const sf::Vector2f &pos)
 {
-    // Cargando texturas
-    textCharIdle.loadFromFile("./assets/characters/1 Woodcutter/Woodcutter_idle.png");
-    textCharRun.loadFromFile("./assets/characters/1 Woodcutter/Woodcutter_run.png");
-    textCharAtk.loadFromFile("./assets/characters/1 Woodcutter/Woodcutter_attack1.png");
-    textCharJump.loadFromFile("./assets/characters/1 Woodcutter/Woodcutter_jump.png");
-    spChar.setTexture(textCharIdle);
-    spChar.setPosition(pos);
-    //Hit-box
-    body.setSize(Vector2f(48.0f, 48.0f));
-    body.setPosition(pos);
-    body.setFillColor(Color::Transparent);
-    // Animacion
-    charAnim.setAnim(&textCharIdle, 4, 0.1f);
+  // Cargando texturas
+  if (!textCharIdle.loadFromFile("./assets/characters/1 Woodcutter/Woodcutter_idle.png"))
+    std::cerr << "ERROR: no se pudo cargar Woodcutter_idle.png" << std::endl;
+  if (!textCharRun.loadFromFile("./assets/characters/1 Woodcutter/Woodcutter_run.png"))
+    std::cerr << "ERROR: no se pudo cargar Woodcutter_run.png" << std::endl;
+  if (!textCharAtk.loadFromFile("./assets/characters/1 Woodcutter/Woodcutter_attack1.png"))
+    std::cerr << "ERROR: no se pudo cargar Woodcutter_attack1.png" << std::endl;
+  if (!textCharJump.loadFromFile("./assets/characters/1 Woodcutter/Woodcutter_jump.png"))
+    std::cerr << "ERROR: no se pudo cargar Woodcutter_jump.png" << std::endl;
+
+  activeTexture = &textCharIdle;
+  spChar.emplace(textCharIdle);
+  spChar->setPosition(pos);
+  isGrounded = (pos.y >= groundY);
+
+  // Animacion inicial (asegura textureRect de 1 frame 48x48 desde el inicio)
+  charAnim.setAnim(&textCharIdle, 4, 0.1f);
+  charAnim.updateAnim(0.0f, faceR);
+  spChar->setTextureRect(charAnim.uvRect);
+
+  // Hitbox sincronizada
+  const sf::FloatRect hitbox = getHitbox();
+  body.setSize(hitbox.size);
+  body.setPosition(hitbox.position);
+  body.setFillColor(sf::Color::Transparent);
 }
 
 void Character::update(float elapsed)
 {
-    // Movimiento del personaje
-    deltaTime = clock.restart().asSeconds();
+  // Eje horizontal desacoplado (funciona en el suelo, en el aire y atacando)
+  float moveDir = 0.0f;
+  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) ||
+      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
+  {
+    moveDir -= 1.0f;
+  }
+  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) ||
+      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+  {
+    moveDir += 1.0f;
+  }
 
-    if (Keyboard::isKeyPressed(Keyboard::A) || Keyboard::isKeyPressed(Keyboard::Left))
-    {
-        spChar.setTexture(textCharRun);
-        charAnim.setnFrames(6);
-        spChar.move(-charVel, 0);
-        body.move(-charVel, 0);
-        faceR = false;
-    }
-    else if (Keyboard::isKeyPressed(Keyboard::D) || Keyboard::isKeyPressed(Keyboard::Right))
-    {
-        spChar.setTexture(textCharRun);
-        charAnim.setnFrames(6);
-        spChar.move(charVel, 0);
-        body.move(charVel, 0);
-        faceR = true;
-    }
-    else if (Keyboard::isKeyPressed(Keyboard::W))
-    {
-        if (faceR)
-        {
-            spChar.setTexture(textCharJump);
-            charAnim.setnFrames(6);
-            float y_ofset = -sqrtf(2.0f * 1200.0f * jumpheight);
-            spChar.move(charVel, y_ofset);
-            body.move(charVel, y_ofset);
-        }
-        else
-        {
-            spChar.setTexture(textCharJump);
-            charAnim.setnFrames(6);
-            float y_ofset = -sqrtf(2.0f * 1200.0f * jumpheight);
-            spChar.move(-charVel, y_ofset);
-            body.move(-charVel, y_ofset);
-        }
-    }
-    else if (Keyboard::isKeyPressed(Keyboard::J))
-    {
-        spChar.setTexture(textCharAtk);
-        charAnim.setnFrames(6);
-    }
-    else
-    {
-        spChar.setTexture(textCharIdle);
-        charAnim.setnFrames(4);
-    }
+  velocity.x = moveDir * moveSpeed;
+  if (moveDir < 0.0f)
+    faceR = false;
+  else if (moveDir > 0.0f)
+    faceR = true;
 
-    charAnim.updateAnim(deltaTime, faceR);
-    spChar.setTextureRect(charAnim.uvRect);
+  // Eje vertical desacoplado: impulso de salto solo si esta en el suelo
+  const bool jumpPressed =
+      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) ||
+      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up) ||
+      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space);
 
-    // Limitar el movimiento del personaje
-    Vector2f charPos = spChar.getPosition();
-    if (charPos.x < 0)
-        charPos.x = 0;
-    if (charPos.x > 500)
-        charPos.x = 500;
-    if (charPos.y < 210)
-        charPos.y+=3.0f;
-    if (charPos.y < 0)
-        charPos.y = 0;
-    spChar.setPosition(charPos);
-    body.setPosition(charPos);
+  if (jumpPressed && isGrounded)
+  {
+    velocity.y = jumpSpeed;
+    isGrounded = false;
+  }
+
+  // Gravedad independiente de FPS
+  velocity.y += gravity * elapsed;
+
+  // Integracion de posicion con dt (elapsed)
+  sf::Vector2f charPos = spChar->getPosition();
+  charPos += velocity * elapsed;
+
+  // Limites horizontales
+  if (charPos.x < 0.0f)
+    charPos.x = 0.0f;
+  else if (charPos.x > maxX)
+    charPos.x = maxX;
+
+  // Techo y suelo (y = 210)
+  if (charPos.y < 0.0f)
+  {
+    charPos.y = 0.0f;
+    if (velocity.y < 0.0f)
+      velocity.y = 0.0f;
+  }
+
+  if (charPos.y >= groundY)
+  {
+    charPos.y = groundY;
+    velocity.y = 0.0f;
+    isGrounded = true;
+  }
+  else
+  {
+    isGrounded = false;
+  }
+
+  spChar->setPosition(charPos);
+
+  // Accion de ataque independiente del movimiento y seleccion de animacion
+  const bool attacking = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::J);
+  const sf::Texture *targetTexture = &textCharIdle;
+  int targetFrames = 4;
+
+  if (attacking)
+  {
+    targetTexture = &textCharAtk;
+    targetFrames = 6;
+  }
+  else if (!isGrounded)
+  {
+    targetTexture = &textCharJump;
+    targetFrames = 6;
+  }
+  else if (moveDir != 0.0f)
+  {
+    targetTexture = &textCharRun;
+    targetFrames = 6;
+  }
+
+  if (activeTexture != targetTexture)
+  {
+    activeTexture = targetTexture;
+    spChar->setTexture(*activeTexture);
+  }
+  charAnim.setAnim(activeTexture, targetFrames, 0.1f);
+  charAnim.updateAnim(elapsed, faceR);
+  spChar->setTextureRect(charAnim.uvRect);
+
+  const sf::FloatRect hitbox = getHitbox();
+  body.setSize(hitbox.size);
+  body.setPosition(hitbox.position);
 }
 
-void Character::draw(RenderWindow &window)
+void Character::draw(sf::RenderWindow &window)
 {
-    window.draw(body);
-    window.draw(spChar);
+  window.draw(body);
+  if (spChar)
+    window.draw(*spChar);
 }
 
-Sprite Character::getSprite()
+sf::Sprite Character::getSprite() const
 {
-    return spChar;
+  return *spChar;
 }
 
-// Pendiente enemy
-bool Character::collidesWithEnemy(Enemy *e)
+sf::Vector2f Character::getPosition() const
 {
+  return spChar->getPosition();
+}
 
-    FloatRect charRect = getSprite().getGlobalBounds();
-    FloatRect ballRect = e->getSprite().getGlobalBounds();
-    return charRect.intersects(ballRect);
+sf::FloatRect Character::getHitbox() const
+{
+  const sf::FloatRect bounds = spChar->getGlobalBounds();
+  // En Woodcutter (48x48, mira nativamente a la derecha), el cuerpo ocupa x=[6..24], y=[17..47]
+  constexpr float nativeOffsetX = 6.0f;
+  constexpr float offsetY = 17.0f;
+  constexpr float hitboxWidth = 18.0f;
+  constexpr float hitboxHeight = 30.0f;
+
+  const float left = faceR
+      ? bounds.position.x + nativeOffsetX
+      : bounds.position.x + (bounds.size.x - nativeOffsetX - hitboxWidth);
+
+  return sf::FloatRect({left, bounds.position.y + offsetY}, {hitboxWidth, hitboxHeight});
+}
+
+bool Character::collidesWithEnemy(const Enemy *e) const
+{
+  if (e == nullptr)
+    return false;
+  return getHitbox().findIntersection(e->getHitbox()).has_value();
 }

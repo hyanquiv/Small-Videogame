@@ -1,24 +1,24 @@
 #ifndef COLLIDER_H
 #define COLLIDER_H
 
-#include <SFML/Graphics.hpp>
-using namespace sf;
+#include <SFML/Graphics/RectangleShape.hpp>
+#include <SFML/System/Vector2.hpp>
 
 class Collider
 {
 public:
-  Collider(RectangleShape &body);
+  Collider(sf::RectangleShape &body);
   ~Collider();
 
-  void Move(float dx, float dy) { body.move(dx, dy); }
+  void Move(float dx, float dy) { body.move({dx, dy}); }
 
-  bool CheckCollision(Collider &, float );
+  bool CheckCollision(Collider &, float);
 
-  Vector2f GetPosition() { return body.getPosition(); }
-  Vector2f GetHalfSize() { return body.getSize() / 2.0f; }
+  sf::Vector2f GetPosition() { return body.getPosition(); }
+  sf::Vector2f GetHalfSize() { return body.getSize() / 2.0f; }
 
 private:
-  RectangleShape &body;
+  sf::RectangleShape &body;
 };
 
 #endif

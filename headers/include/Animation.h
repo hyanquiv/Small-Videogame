@@ -1,30 +1,29 @@
 #ifndef ANIMATION_H
 #define ANIMATION_H
 
-#include <SFML/Graphics.hpp>
-
-using namespace std;
-using namespace sf;
+#include <SFML/Graphics/Rect.hpp>
+#include <SFML/Graphics/Texture.hpp>
 
 class Animation
 {
 private:
   /*Variables Miembro*/
-  int nFrames;
-  int currentFrame;
-  float totalTime;
-  float switchTime;
-  /*Funciones Miembro*/
+  const sf::Texture *currentTexture = nullptr;
+  int nFrames = 1;
+  int currentFrame = 0;
+  float totalTime = 0.0f;
+  float switchTime = 0.0f;
 
 public:
   /*Variables Miembro*/
-  IntRect uvRect;
+  sf::IntRect uvRect;
   /*Funciones Miembro*/
   Animation();
-  Animation(Texture *, int, float);
+  Animation(const sf::Texture *, int, float);
   ~Animation();
-  void setAnim(Texture *, int, float);
+  void setAnim(const sf::Texture *, int, float);
   void setnFrames(int);
-  void updateAnim(float, bool);
+  void updateAnim(float deltaTime, bool faceRight, bool nativeFacesRight = true);
 };
+
 #endif

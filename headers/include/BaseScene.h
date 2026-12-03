@@ -1,11 +1,11 @@
 #ifndef BASESCENE_HPP
 #define BASESCENE_HPP
-#include <SFML/Window/Event.hpp>
-#include <SFML/Graphics/RenderWindow.hpp>
-#include "./Entity.h"
+
+#include <memory>
 #include <vector>
-using namespace std;
-using namespace sf;
+#include <SFML/Graphics/RenderWindow.hpp>
+#include "Entity.h"
+
 /***
  * Representa una escena del juego.
  * Para crear una nueva clase de escena, heredar de esta clase
@@ -13,21 +13,23 @@ using namespace sf;
  */
 class BaseScene
 {
-    vector<Entity *> entities;
-    vector<Entity *> to_delete;
+  std::vector<std::unique_ptr<Entity>> entities;
+  std::vector<Entity *> to_delete;
 
 public:
-    // funcion que sera invocada para actualizar la escena
-    virtual void update(float);
+  virtual ~BaseScene() = default;
 
-    // funcion que sera invocada para dibujar la escena
-    virtual void draw(RenderWindow &);
+  // funcion que sera invocada para actualizar la escena
+  virtual void update(float);
 
-    // agrega un nuevo actor a la escena
-    void add(Entity *);
+  // funcion que sera invocada para dibujar la escena
+  virtual void draw(sf::RenderWindow &);
 
-    // eliminar un actor de la escena
-    void remove(Entity *e);
+  // agrega un nuevo actor a la escena (transfiere propiedad)
+  void add(std::unique_ptr<Entity>);
+
+  // marca un actor para eliminacion diferida al final de update()
+  void remove(Entity *e);
 };
 
 #endif

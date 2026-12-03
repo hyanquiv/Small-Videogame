@@ -1,93 +1,102 @@
-#include <SFML/Graphics/Sprite.hpp>
-#include <iostream>
-#include <sstream>
-#include <string>
 #include "../headers/include/PlayScene.h"
-#include "../headers/include/MenuScene.h"
 #include "../headers/include/EndScene.h"
 #include "../headers/include/Game.h"
-using namespace std;
+#include <iostream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <utility>
 
 PlayScene::PlayScene()
 {
-    // Crear el personaje
-    player = new Character(Vector2f(100, 200));
-    add(player);
+  // Crear el personaje en el suelo (y = 210)
+  auto character = std::make_unique<Character>(sf::Vector2f{100.0f, 210.0f});
+  player = character.get();
+  add(std::move(character));
 
-    minVel = 150;
-    createNewEnemy(minVel);
-    timeToNewEnemy.restart();
+  minVel = 150.0f;
+  enemySpawnTimer = 0.0f;
+  createNewEnemy(minVel);
 
-    // Music
-    if (!bgm.openFromFile("./assets/music/astronomia_bgm.wav"))
-        cout << "error" << endl;
-    else
-    {
-        bgm.setLoop(true);
-        bgm.play();
-    }
-    // Music
+  // Music
+  if (!bgm.openFromFile("./assets/music/astronomia_bgm.wav"))
+    std::cout << "error" << std::endl;
+  else
+  {
+    bgm.setLooping(true);
+    bgm.play();
+  }
 
-    // Puntaje
-    if (!fontScoreText.loadFromFile("./assets/font/Cave-Story.ttf"))
-    {
-        cerr << "ERROR: no se encontro la fuente "
-            << "PlayScene.cpp"
-            << endl;
-    }
-    // Puntaje
+  // Puntaje
+  if (!fontScoreText.openFromFile("./assets/font/Cave-Story.ttf"))
+  {
+    std::cerr << "ERROR: no se encontro la fuente PlayScene.cpp" << std::endl;
+  }
 
-    // Texturas de nuestros videojuego
-    textBackground.loadFromFile("./assets/swamp-game-tileset/2 Background/Background.png");
-    spBackground.setTexture(textBackground);
-    // Texturas de nuestros videojuego
+  // Texturas de nuestro videojuego
+  if (!textBackground.loadFromFile("./assets/swamp-game-tileset/2 Background/Background.png"))
+  {
+    std::cerr << "ERROR: no se encontro el fondo PlayScene.cpp" << std::endl;
+  }
+  spBackground.emplace(textBackground);
 
-    score = 0;
-    scoreText.setFont(fontScoreText);
-    scoreText.setFillColor(Color::White);
+  score = 0.0f;
+  scoreText.emplace(fontScoreText);
+  scoreText->setFillColor(sf::Color::White);
+}
+
+PlayScene::~PlayScene()
+{
+  bgm.stop();
 }
 
 void PlayScene::update(float elapsed)
 {
-    //  actualiza el personaje
-    BaseScene::update(elapsed);
-    // creamos nuevo enemigo
-    if (timeToNewEnemy.getElapsedTime().asSeconds() > 20)
-    {
-        minVel += 20;
-        createNewEnemy(minVel);
-        timeToNewEnemy.restart();
-    }
-    // Colisiones entre el personaje y las pelotas
-    for (const auto &enemy : enemies)
-    {
-        if (player->collidesWithEnemy(enemy))
-        {
-            if (score > Global::highScore)
-                Global::highScore = score;
-            Game::getInstance().switchScene(new EndScene());
-        }
-    }
+  // actualiza entidades
+  BaseScene::update(elapsed);
 
-    // actualiza el puntaje
-    score += elapsed;
-    //stringstream leer o escribir sobre una cadena
-    stringstream tmp;
-    tmp << "PUNTAJE: " << int(score);
-    scoreText.setString(tmp.str());
+  // creamos nuevo enemigo cada 20 segundos
+  enemySpawnTimer += elapsed;
+  if (enemySpawnTimer >= 20.0f)
+  {
+    minVel += 20.0f;
+    createNewEnemy(minVel);
+    enemySpawnTimer -= 20.0f;
+  }
+
+  // Colisiones entre el personaje y los enemigos
+  for (const Enemy *enemy : enemies)
+  {
+    if (player->collidesWithEnemy(enemy))
+    {
+      if (static_cast<int>(score) > Global::highScore)
+        Global::highScore = static_cast<int>(score);
+      Game::getInstance().switchScene(std::make_unique<EndScene>());
+      break;
+    }
+  }
+
+  // actualiza el puntaje
+  score += elapsed;
+  std::stringstream tmp;
+  tmp << "PUNTAJE: " << static_cast<int>(score);
+  if (scoreText)
+    scoreText->setString(tmp.str());
 }
 
-void PlayScene::draw(RenderWindow &window)
+void PlayScene::draw(sf::RenderWindow &window)
 {
-    // Limpia la pantalla
-    window.draw(spBackground);
-    BaseScene::draw(window);
-    window.draw(scoreText);
+  // Dibuja la escena
+  if (spBackground)
+    window.draw(*spBackground);
+  BaseScene::draw(window);
+  if (scoreText)
+    window.draw(*scoreText);
 }
 
-void PlayScene::createNewEnemy(float minVel)
+void PlayScene::createNewEnemy(float speed)
 {
-    Enemy *b = new Enemy();
-    enemies.push_back(b);
-    add(b);
+  auto enemy = std::make_unique<Enemy>(player->getPosition(), speed);
+  enemies.push_back(enemy.get());
+  add(std::move(enemy));
 }

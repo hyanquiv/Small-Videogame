@@ -1,64 +1,93 @@
 #include "../headers/include/Animation.h"
-Animation::Animation() {}
-Animation::Animation(Texture *texture, int nFrames, float switchTime)
-{
-  //Establecer variables miembro
-  this->nFrames = nFrames;
-  this->switchTime = switchTime;
-  totalTime = 0.0f;
-  currentFrame = 0;
+#include <cstdlib>
 
-  //Establecer el tamaño de 1 frame
-  uvRect.width = texture->getSize().x / nFrames;
-  uvRect.height = texture->getSize().y;
+Animation::Animation() = default;
+
+Animation::Animation(const sf::Texture *texture, int nFrames, float switchTime)
+{
+  setAnim(texture, nFrames, switchTime);
 }
 
-void Animation::setAnim(Texture *texture, int nFrames, float switchTime)
+void Animation::setAnim(const sf::Texture *texture, int nFrames, float switchTime)
 {
-  //Establecer variables miembro
-  this->nFrames = nFrames;
-  this->switchTime = switchTime;
-  totalTime = 0.0f;
-  currentFrame = 0;
+  if (texture == nullptr || nFrames <= 0)
+    return;
 
-  //Establecer el tamaño de 1 frame
-  uvRect.width = texture->getSize().x / nFrames;
-  uvRect.height = texture->getSize().y;
+  this->switchTime = switchTime;
+
+  // Reiniciar frame y acumulador cuando cambia la textura activa o la cantidad de frames
+  if (currentTexture != texture || this->nFrames != nFrames)
+  {
+    currentTexture = texture;
+    this->nFrames = nFrames;
+    totalTime = 0.0f;
+    currentFrame = 0;
+
+    // Establecer el tamaño de 1 frame
+    const int frameWidth = static_cast<int>(texture->getSize().x) / nFrames;
+    const int frameHeight = static_cast<int>(texture->getSize().y);
+    uvRect = sf::IntRect({0, 0}, {frameWidth, frameHeight});
+  }
 }
 
 void Animation::setnFrames(int nFrames)
 {
-  this->nFrames = nFrames;
-}
+  if (nFrames <= 0)
+    return;
 
-void Animation::updateAnim(float deltaTime, bool faceR)
-{
-  totalTime += deltaTime;
-  if (totalTime >= switchTime)
+  if (this->nFrames != nFrames)
   {
-    totalTime -= switchTime;
-    currentFrame++;
+    this->nFrames = nFrames;
+    currentFrame = 0;
+    totalTime = 0.0f;
 
-    if (currentFrame >= nFrames)
+    if (currentTexture != nullptr)
     {
-      currentFrame = 0;
+      const int frameWidth = static_cast<int>(currentTexture->getSize().x) / nFrames;
+      const int frameHeight = static_cast<int>(currentTexture->getSize().y);
+      uvRect = sf::IntRect({0, 0}, {frameWidth, frameHeight});
     }
   }
-  uvRect.top = 0;
+}
 
-  // Analisis de la condición para girar el personaje
-  if (faceR)
+void Animation::updateAnim(float deltaTime, bool faceRight, bool nativeFacesRight)
+{
+  if (nFrames <= 0)
+    return;
+
+  totalTime += deltaTime;
+  if (switchTime > 0.0f)
   {
-    uvRect.left = currentFrame * uvRect.width;
-    uvRect.width = abs(uvRect.width);
+    while (totalTime >= switchTime)
+    {
+      totalTime -= switchTime;
+      currentFrame++;
+
+      if (currentFrame >= nFrames)
+      {
+        currentFrame = 0;
+      }
+    }
+  }
+
+  if (currentFrame >= nFrames)
+    currentFrame = 0;
+
+  uvRect.position.y = 0;
+
+  const int frameWidth = std::abs(uvRect.size.x);
+  const bool shouldFlip = (faceRight != nativeFacesRight);
+
+  if (!shouldFlip)
+  {
+    uvRect.position.x = currentFrame * frameWidth;
+    uvRect.size.x = frameWidth;
   }
   else
   {
-    uvRect.left = (currentFrame + 1) * abs(uvRect.width);
-    uvRect.width = -abs(uvRect.width);
+    uvRect.position.x = (currentFrame + 1) * frameWidth;
+    uvRect.size.x = -frameWidth;
   }
 }
 
-Animation::~Animation()
-{
-}
+Animation::~Animation() = default;

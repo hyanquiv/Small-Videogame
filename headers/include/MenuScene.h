@@ -1,21 +1,23 @@
 #ifndef MENUSCENE_HPP
 #define MENUSCENE_HPP
-#include "./BaseScene.h"
-#include <SFML/Graphics/Font.hpp>
-#include <SFML/Graphics/Text.hpp>
 
-using namespace sf;
+#include <optional>
+#include <SFML/Graphics/Font.hpp>
+#include <SFML/Graphics/RenderWindow.hpp>
+#include <SFML/Graphics/Text.hpp>
+#include "BaseScene.h"
+
 class MenuScene : public BaseScene
 {
-    Text titleText;
-    Text scoreText;
-    Text pressStartText;
-    Font titleFont;
+  sf::Font titleFont;
+  std::optional<sf::Text> titleText;
+  std::optional<sf::Text> scoreText;
+  std::optional<sf::Text> pressStartText;
 
 public:
-    MenuScene();
-    void update(float elapsed);
-    void draw(RenderWindow &w);
+  MenuScene();
+  void update(float elapsed) override;
+  void draw(sf::RenderWindow &w) override;
 };
 
 #endif

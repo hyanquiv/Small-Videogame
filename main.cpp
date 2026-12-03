@@ -1,14 +1,13 @@
-#include "./src/Game.cpp"
-#include "./src/PlayScene.cpp"
-#include "./src/MenuScene.cpp"
-#include "./src/EndScene.cpp"
+#include <memory>
+#include <utility>
+#include <SFML/Window/VideoMode.hpp>
+#include "Game.h"
+#include "MenuScene.h"
 
-using namespace sf;
-
-int main(int argc, char const *argv[])
+int main()
 {
-    BaseScene *scene = new MenuScene();
-    Game &g = Game::create(VideoMode(576, 324), scene, "Jungle Arcade");
-    g.run();
-    return 0;
+  auto scene = std::make_unique<MenuScene>();
+  Game &g = Game::create(sf::VideoMode({576, 324}), std::move(scene), "Jungle Arcade");
+  g.run();
+  return 0;
 }

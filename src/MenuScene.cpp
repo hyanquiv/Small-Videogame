@@ -1,55 +1,51 @@
 #include "../headers/include/MenuScene.h"
 #include "../headers/include/Game.h"
-#include "../headers/include/PlayScene.h"
 #include "../headers/include/Global.h"
+#include "../headers/include/PlayScene.h"
 #include <iostream>
+#include <memory>
 #include <sstream>
-
-using namespace std;
-using namespace sf;
+#include <SFML/Window/Keyboard.hpp>
 
 MenuScene::MenuScene()
 {
-    if (!titleFont.loadFromFile("./assets/font/Cave-Story.ttf"))
-    {
-        cerr << "ERROR: no se encontro la fuente "
-             << "MenuScene.cpp" << endl;
-    }
-    titleText.setFont(titleFont);
-    titleText.setFillColor(Color::White);
-    titleText.setString("Mario Bros RP");
-    titleText.setCharacterSize(100);
-    // centra el texto
-    titleText.setPosition(Vector2f((580 - titleText.getLocalBounds().width) / 2.0, 0));
+  if (!titleFont.openFromFile("./assets/font/Cave-Story.ttf"))
+  {
+    std::cerr << "ERROR: no se encontro la fuente MenuScene.cpp" << std::endl;
+  }
 
-    scoreText.setFont(titleFont);
-    scoreText.setFillColor(Color::White);
-    stringstream ss;
-    ss << "Puntaje Maximo: " << Global::highScore;
-    scoreText.setString(ss.str());
-    scoreText.setCharacterSize(40);
-    scoreText.setPosition(Vector2f((580 - scoreText.getLocalBounds().width) / 2.0, 150));
+  titleText.emplace(titleFont, "Mario Bros RP", 100);
+  titleText->setFillColor(sf::Color::White);
+  // centra el texto
+  titleText->setPosition({(576.0f - titleText->getLocalBounds().size.x) / 2.0f, 0.0f});
 
-    pressStartText.setFont(titleFont);
-    pressStartText.setFillColor(Color::White);
-    pressStartText.setString("Presione ENTER para comenzar");
-    pressStartText.setCharacterSize(40);
-    pressStartText.setPosition(Vector2f((580 - pressStartText.getLocalBounds().width) / 2.0, 250));
+  std::stringstream ss;
+  ss << "Puntaje Maximo: " << Global::highScore;
+  scoreText.emplace(titleFont, ss.str(), 40);
+  scoreText->setFillColor(sf::Color::White);
+  scoreText->setPosition({(576.0f - scoreText->getLocalBounds().size.x) / 2.0f, 150.0f});
+
+  pressStartText.emplace(titleFont, "Presione ENTER para comenzar", 40);
+  pressStartText->setFillColor(sf::Color::White);
+  pressStartText->setPosition({(576.0f - pressStartText->getLocalBounds().size.x) / 2.0f, 250.0f});
 }
 
-void MenuScene::update(float elapsed)
+void MenuScene::update(float /*elapsed*/)
 {
-    if (Keyboard::isKeyPressed(Keyboard::Return))
-    {
-        cout << "Presiono enter" << endl;
-        Game::getInstance().switchScene(new PlayScene());
-    }
+  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Enter))
+  {
+    std::cout << "Presiono enter" << std::endl;
+    Game::getInstance().switchScene(std::make_unique<PlayScene>());
+  }
 }
 
-void MenuScene::draw(RenderWindow &w)
+void MenuScene::draw(sf::RenderWindow &w)
 {
-    BaseScene::draw(w);
-    w.draw(titleText);
-    w.draw(scoreText);
-    w.draw(pressStartText);
+  BaseScene::draw(w);
+  if (titleText)
+    w.draw(*titleText);
+  if (scoreText)
+    w.draw(*scoreText);
+  if (pressStartText)
+    w.draw(*pressStartText);
 }
