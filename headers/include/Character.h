@@ -2,6 +2,7 @@
 #define CHARACTER_H
 
 #include <optional>
+#include <vector>
 #include <SFML/Graphics/Rect.hpp>
 #include <SFML/Graphics/RectangleShape.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
@@ -11,6 +12,7 @@
 #include "Entity.h"
 #include "Animation.h"
 #include "Enemy.h"
+#include "Terrain.h"
 
 class Character : public Entity
 {
@@ -27,6 +29,7 @@ private:
   const sf::Texture *activeTexture = nullptr;
 
   std::optional<sf::Sprite> spChar;
+  const std::vector<Terrain> *terrains = nullptr;
 
   // Fisica independiente de FPS (px/s y px/s^2)
   sf::Vector2f velocity{0.0f, 0.0f};
@@ -34,8 +37,9 @@ private:
   static constexpr float moveSpeed = 180.0f;
   static constexpr float jumpSpeed = -420.0f;
   static constexpr float gravity = 980.0f;
-  static constexpr float groundY = 210.0f;
-  static constexpr float maxX = 528.0f; // 576 - 48
+  static constexpr float defaultGroundTopY = 260.0f;
+  static constexpr float feetOffsetY = 47.0f; // offsetY(17) + hitboxHeight(30)
+  static constexpr float maxX = 528.0f;       // 576 - 48
 
   // Combate y vida (HP)
   static constexpr int maxHP = 3;
@@ -60,7 +64,9 @@ private:
   void setActiveTexture(const sf::Texture *texture);
 
 public:
-  explicit Character(const sf::Vector2f &);
+  explicit Character(const sf::Vector2f &pos, const std::vector<Terrain> *terrains = nullptr);
+
+  void setTerrains(const std::vector<Terrain> *worldTerrains) { terrains = worldTerrains; }
 
   // Manejo de escena
   void update(float elapsed) override;
@@ -77,6 +83,7 @@ public:
   // Consultas de estado y colision
   sf::Sprite getSprite() const;
   sf::Vector2f getPosition() const;
+  sf::Vector2f getCenter() const;
   sf::FloatRect getHitbox() const;
   std::optional<sf::FloatRect> getAttackHitbox() const;
   bool collidesWithEnemy(const Enemy *) const;

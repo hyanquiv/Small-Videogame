@@ -2,9 +2,11 @@
 #include "../headers/include/ResourceManager.h"
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <SFML/Window/Keyboard.hpp>
 
-Character::Character(const sf::Vector2f &pos)
+Character::Character(const sf::Vector2f &pos, const std::vector<Terrain> *worldTerrains)
+    : terrains(worldTerrains)
 {
   auto &rm = ResourceManager::getInstance();
 
@@ -18,7 +20,7 @@ Character::Character(const sf::Vector2f &pos)
   activeTexture = textCharIdle;
   spChar.emplace(*textCharIdle);
   spChar->setPosition(pos);
-  isGrounded = (pos.y >= groundY);
+  isGrounded = (pos.y + feetOffsetY >= defaultGroundTopY);
 
   // Animacion inicial (asegura textureRect de 1 frame 48x48 desde el inicio)
   charAnim.setAnim(textCharIdle, 4, 0.1f);
@@ -102,6 +104,7 @@ void Character::update(float elapsed)
   }
 
   float moveDir = 0.0f;
+  bool dropThrough = false;
   if (!dead)
   {
     // Eje horizontal desacoplado (funciona en suelo, en aire y atacando)
@@ -122,7 +125,10 @@ void Character::update(float elapsed)
     else if (moveDir > 0.0f)
       faceR = true;
 
-    // Eje vertical desacoplado: impulso de salto solo si esta en el suelo
+    dropThrough = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S) ||
+                  sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down);
+
+    // Eje vertical desacoplado: impulso de salto solo si esta sobre suelo o plataforma
     const bool jumpPressed =
         sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) ||
         sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up) ||
@@ -154,10 +160,13 @@ void Character::update(float elapsed)
       deathTimer = std::max(0.0f, deathTimer - elapsed);
   }
 
-  // Gravedad independiente de FPS
+  // Guarda la base de los pies antes de integrar para colisiones one-way precisas
+  const sf::FloatRect prevHitbox = getHitbox();
+  const float prevBottom = prevHitbox.position.y + prevHitbox.size.y;
+
+  // Gravedad e integracion de posicion con dt (elapsed)
   velocity.y += gravity * elapsed;
 
-  // Integracion de posicion con dt (elapsed)
   sf::Vector2f charPos = spChar->getPosition();
   charPos += velocity * elapsed;
 
@@ -173,18 +182,66 @@ void Character::update(float elapsed)
       velocity.y = 0.0f;
   }
 
-  if (charPos.y >= groundY)
+  spChar->setPosition(charPos);
+  isGrounded = false;
+
+  // Resolucion de colision con suelo continuo y plataformas elevadas (one-way)
+  if (terrains != nullptr && !terrains->empty())
   {
-    charPos.y = groundY;
-    velocity.y = 0.0f;
-    isGrounded = true;
+    const sf::FloatRect currHitbox = getHitbox();
+    float bestSurfaceTop = std::numeric_limits<float>::max();
+    bool landed = false;
+
+    for (const Terrain &terrain : *terrains)
+    {
+      if (terrain.isOneWay() && dropThrough)
+        continue;
+
+      float surfaceTop = 0.0f;
+      if (terrain.getCollider().resolveLanding(currHitbox, prevBottom, velocity.y, surfaceTop))
+      {
+        if (surfaceTop < bestSurfaceTop)
+        {
+          bestSurfaceTop = surfaceTop;
+          landed = true;
+        }
+      }
+      else if (!terrain.isOneWay())
+      {
+        const sf::FloatRect &tb = terrain.getBounds();
+        const bool horizOverlap =
+            currHitbox.position.x + currHitbox.size.x > tb.position.x &&
+            currHitbox.position.x < tb.position.x + tb.size.x;
+        if (horizOverlap && currHitbox.position.y + currHitbox.size.y >= tb.position.y)
+        {
+          if (tb.position.y < bestSurfaceTop)
+          {
+            bestSurfaceTop = tb.position.y;
+            landed = true;
+          }
+        }
+      }
+    }
+
+    if (landed)
+    {
+      charPos.y = bestSurfaceTop - feetOffsetY;
+      velocity.y = 0.0f;
+      isGrounded = true;
+      spChar->setPosition(charPos);
+    }
   }
   else
   {
-    isGrounded = false;
+    const float fallbackY = defaultGroundTopY - feetOffsetY;
+    if (charPos.y >= fallbackY)
+    {
+      charPos.y = fallbackY;
+      velocity.y = 0.0f;
+      isGrounded = true;
+      spChar->setPosition(charPos);
+    }
   }
-
-  spChar->setPosition(charPos);
 
   // Seleccion y actualizacion de animacion por prioridad de estado
   if (dead)
@@ -252,6 +309,12 @@ sf::Vector2f Character::getPosition() const
   return spChar->getPosition();
 }
 
+sf::Vector2f Character::getCenter() const
+{
+  const sf::FloatRect hb = getHitbox();
+  return {hb.position.x + hb.size.x * 0.5f, hb.position.y + hb.size.y * 0.5f};
+}
+
 sf::FloatRect Character::getHitbox() const
 {
   const sf::FloatRect bounds = spChar->getGlobalBounds();
@@ -293,7 +356,7 @@ std::optional<sf::FloatRect> Character::getAttackHitbox() const
 
 bool Character::collidesWithEnemy(const Enemy *e) const
 {
-  if (e == nullptr)
+  if (e == nullptr || !e->canDealDamage())
     return false;
   return getHitbox().findIntersection(e->getHitbox()).has_value();
 }

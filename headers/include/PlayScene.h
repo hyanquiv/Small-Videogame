@@ -14,31 +14,59 @@
 #include "Character.h"
 #include "Enemy.h"
 #include "Global.h"
+#include "Terrain.h"
 
 class PlayScene : public BaseScene
 {
+  struct ParallaxLayer
+  {
+    sf::Sprite sprite;
+    float factor = 0.0f;
+  };
+
   struct DustEffect
   {
     sf::Sprite sprite;
     Animation anim;
   };
 
-  Character *player = nullptr;             // observador no propietario (propiedad en BaseScene)
-  std::vector<Enemy *> enemies;            // observadores no propietarios (propiedad en BaseScene)
-  std::vector<DustEffect> dustEffects;     // efectos breves al derrotar enemigos
+  // Escenario: parallax, props estaticos y plataformas/suelo
+  std::vector<ParallaxLayer> parallaxLayers;
+  std::vector<sf::Sprite> bgProps;
+  std::vector<Terrain> terrains;
+  std::vector<sf::Sprite> fgProps;
 
-  const sf::Texture *dustTexture = nullptr; // gestionada por ResourceManager
-  std::optional<sf::Sprite> spBackground;
+  // Entidades (observadores no propietarios; propiedad en BaseScene)
+  Character *player = nullptr;
+  std::vector<Enemy *> enemies;
+  Enemy *activeBoss = nullptr;
+  std::vector<DustEffect> dustEffects;
+
+  // Recursos compartidos / HUD / audio
+  const sf::Texture *dustTexture = nullptr;
   std::optional<sf::Text> scoreText;
+  std::optional<sf::Text> bossNameText;
   sf::Music bgm;
 
-  float minVel = 150.0f;         // velocidad base para nuevos enemigos (px/s)
-  float enemySpawnTimer = 0.0f;  // acumulador de tiempo para spawn de enemigos
-  float score = 0.0f;            // puntaje
+  // Progresion de oleadas y jefes
+  float speedScale = 1.0f;
+  float enemySpawnTimer = 0.0f;
+  float bossCooldownTimer = 0.0f;
+  int nextBossThreshold = 120;
+  int spawnCounter = 0;
+  float score = 0.0f;
 
-  void createNewEnemy(float);
-  void spawnDustEffect(const sf::Vector2f &centerPos);
+  static constexpr float windowWidth = 576.0f;
+  static constexpr float groundTopY = 260.0f;
+  static constexpr float enemySpawnInterval = 6.5f;
+
+  void buildEnvironment();
+  void spawnEnemy(EnemyType type);
+  EnemyType pickNextRegularEnemyType();
+  int countRegularEnemies() const;
+  void spawnDustEffect(const sf::Vector2f &centerPos, float scale = 1.6f);
   void drawHeart(sf::RenderWindow &window, const sf::Vector2f &pos, bool filled) const;
+  void drawBossHud(sf::RenderWindow &window) const;
 
 public:
   PlayScene();

@@ -1,24 +1,32 @@
 #ifndef COLLIDER_H
 #define COLLIDER_H
 
-#include <SFML/Graphics/RectangleShape.hpp>
-#include <SFML/System/Vector2.hpp>
+#include <SFML/Graphics/Rect.hpp>
 
 class Collider
 {
 public:
-  Collider(sf::RectangleShape &body);
-  ~Collider();
+  explicit Collider(const sf::FloatRect &bounds = {}, bool oneWay = false);
 
-  void Move(float dx, float dy) { body.move({dx, dy}); }
+  const sf::FloatRect &getBounds() const { return bounds; }
+  bool isOneWay() const { return oneWay; }
 
-  bool CheckCollision(Collider &, float);
+  float left() const { return bounds.position.x; }
+  float right() const { return bounds.position.x + bounds.size.x; }
+  float top() const { return bounds.position.y; }
+  float bottom() const { return bounds.position.y + bounds.size.y; }
 
-  sf::Vector2f GetPosition() { return body.getPosition(); }
-  sf::Vector2f GetHalfSize() { return body.getSize() / 2.0f; }
+  bool intersects(const sf::FloatRect &other) const;
+
+  // Resuelve aterrizaje desde arriba (velocityY >= 0) con origen en esquina superior izquierda
+  bool resolveLanding(const sf::FloatRect &entityHitbox,
+                      float prevBottom,
+                      float velocityY,
+                      float &outSurfaceTop) const;
 
 private:
-  sf::RectangleShape &body;
+  sf::FloatRect bounds;
+  bool oneWay = false;
 };
 
 #endif

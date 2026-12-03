@@ -41,6 +41,7 @@ add_executable(JungleArcade
   src/Animation.cpp
   src/BaseScene.cpp
   src/Character.cpp
+  src/Collider.cpp
   src/EndScene.cpp
   src/Enemy.cpp
   src/Game.cpp
@@ -48,9 +49,7 @@ add_executable(JungleArcade
   src/MenuScene.cpp
   src/PlayScene.cpp
   src/ResourceManager.cpp
-  # Archivos inactivos excluidos hasta su integracion:
-  # src/Collider.cpp
-  # src/Terrain.cpp
+  src/Terrain.cpp
 )
 
 target_include_directories(JungleArcade PRIVATE

@@ -1,58 +1,41 @@
 #include "../headers/include/Collider.h"
-#include <algorithm>
-#include <cmath>
 
-Collider::Collider(sf::RectangleShape &body) : body(body)
+Collider::Collider(const sf::FloatRect &bounds, bool oneWay)
+    : bounds(bounds), oneWay(oneWay)
 {
 }
 
-Collider::~Collider() = default;
-
-bool Collider::CheckCollision(Collider &other, float push)
+bool Collider::intersects(const sf::FloatRect &other) const
 {
-  sf::Vector2f otherPosition = other.GetPosition();
-  sf::Vector2f otherHalfSize = other.GetHalfSize();
-  sf::Vector2f thisPosition = GetPosition();
-  sf::Vector2f thisHalfSize = GetHalfSize();
+  return bounds.findIntersection(other).has_value();
+}
 
-  float deltaX = otherPosition.x - thisPosition.x;
-  float deltaY = otherPosition.y - thisPosition.y;
+bool Collider::resolveLanding(const sf::FloatRect &entityHitbox,
+                              float prevBottom,
+                              float velocityY,
+                              float &outSurfaceTop) const
+{
+  if (velocityY < 0.0f)
+    return false;
 
-  float intersectX = std::abs(deltaX) - (otherHalfSize.x + thisHalfSize.x);
-  float intersectY = std::abs(deltaY) - (otherHalfSize.y + thisHalfSize.y);
+  constexpr float edgeMargin = 2.0f;
+  const float entityLeft = entityHitbox.position.x;
+  const float entityRight = entityHitbox.position.x + entityHitbox.size.x;
+  const float entityBottom = entityHitbox.position.y + entityHitbox.size.y;
 
-  if (intersectX < 0.0f && intersectY < 0.0f)
+  const bool horizOverlap =
+      (entityRight > left() + edgeMargin) && (entityLeft < right() - edgeMargin);
+  if (!horizOverlap)
+    return false;
+
+  const float surfaceTop = top();
+  constexpr float landingTolerance = 6.0f;
+
+  if (prevBottom <= surfaceTop + landingTolerance && entityBottom >= surfaceTop)
   {
-    push = std::min(std::max(push, 0.0f), 1.0f);
-
-    if (intersectX > intersectY)
-    {
-      if (deltaX > 0.0f)
-      {
-        Move(intersectX * (1.0f - push), 0.0f);
-        other.Move(-intersectX * push, 0.0f);
-      }
-      else
-      {
-        Move(-intersectX * (1.0f - push), 0.0f);
-        other.Move(intersectX * push, 0.0f);
-      }
-    }
-    else
-    {
-      if (deltaY > 0.0f)
-      {
-        Move(0.0f, intersectY * (1.0f - push));
-        other.Move(0.0f, -intersectY * push);
-      }
-      else
-      {
-        Move(0.0f, -intersectY * (1.0f - push));
-        other.Move(0.0f, intersectY * push);
-      }
-    }
-
+    outSurfaceTop = surfaceTop;
     return true;
   }
+
   return false;
 }

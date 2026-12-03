@@ -1,28 +1,38 @@
 #ifndef TERRAIN_H
 #define TERRAIN_H
 
-#include <optional>
-#include <SFML/Graphics/RectangleShape.hpp>
+#include <string>
+#include <vector>
+#include <SFML/Graphics/Rect.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Graphics/Sprite.hpp>
-#include <SFML/Graphics/Texture.hpp>
 #include <SFML/System/Vector2.hpp>
 #include "Collider.h"
 
 class Terrain
 {
 private:
-  sf::RectangleShape body;
-  sf::Texture terrText;
-  std::optional<sf::Sprite> terrSp;
+  std::vector<sf::Sprite> tiles;
+  Collider collider;
 
 public:
-  Terrain() = default;
-  Terrain(sf::Vector2f, sf::Vector2f);
-  ~Terrain();
+  static constexpr float tileSize = 32.0f;
 
-  void Draw(sf::RenderWindow &);
-  Collider getCollider() { return Collider(body); }
+  Terrain(const sf::Vector2f &topLeft,
+          int tileCountX,
+          const std::string &leftTilePath,
+          const std::string &midTilePath,
+          const std::string &rightTilePath,
+          bool oneWay = false,
+          float colliderHeight = tileSize,
+          const std::string &fillTilePath = "",
+          int fillRows = 0);
+
+  void draw(sf::RenderWindow &window) const;
+
+  const Collider &getCollider() const { return collider; }
+  const sf::FloatRect &getBounds() const { return collider.getBounds(); }
+  bool isOneWay() const { return collider.isOneWay(); }
 };
 
 #endif
