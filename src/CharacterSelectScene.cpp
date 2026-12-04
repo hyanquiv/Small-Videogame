@@ -59,7 +59,7 @@ CharacterSelectScene::CharacterSelectScene()
     slot.type = allTypes[i];
     slot.config = &getCharacterConfig(slot.type);
     slot.idleTexture = &rm.getTexture(slot.config->idlePath);
-    slot.attackTexture = &rm.getTexture(slot.config->attackPath);
+    slot.attackTexture = &rm.getTexture(slot.config->attack1Path);
 
     slot.card.setSize({cardWidth, cardHeight});
     slot.card.setPosition({cardXs[i], cardTop});
@@ -144,7 +144,7 @@ void CharacterSelectScene::triggerAttackPreview(CharacterSlot &slot)
 {
   slot.previewingAttack = true;
   slot.sprite->setTexture(*slot.attackTexture);
-  slot.anim.setAnim(slot.attackTexture, slot.config->attackFrames, 0.075f);
+  slot.anim.setAnim(slot.attackTexture, slot.config->attack1Frames, 0.075f);
   slot.anim.reset();
   slot.anim.updateAnim(0.0f, true, true, false);
   slot.sprite->setTextureRect(slot.anim.uvRect);
