@@ -4,6 +4,7 @@
 #include <array>
 #include <optional>
 #include <SFML/Audio/Music.hpp>
+#include <SFML/Graphics/Font.hpp>
 #include <SFML/Graphics/RectangleShape.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
 #include <SFML/Graphics/Sprite.hpp>
@@ -33,18 +34,19 @@ class CharacterSelectScene : public BaseScene
   int selectedIndex = 0;
   std::array<CharacterSlot, 3> slots;
 
+  const sf::Font *pixelFontRef = nullptr;
+
   // Fondo, paneles y controles visuales
   std::optional<sf::Sprite> bgSprite;
   sf::RectangleShape dimOverlay;
   std::optional<sf::Text> titleText;
-  std::optional<sf::Sprite> backButtonSprite;
-  std::optional<sf::Text> backKeyText;
 
   // Panel inferior de estadisticas del personaje enfocado
   sf::RectangleShape statsPanel;
   std::optional<sf::Text> selectedNameText;
   std::optional<sf::Text> selectedRoleText;
   std::optional<sf::Text> selectedTraitText;
+  std::optional<sf::Text> selectedRecordText;
   std::optional<sf::Text> lifeLabelText;
   std::optional<sf::Text> speedLabelText;
   std::optional<sf::Text> powerLabelText;
@@ -60,6 +62,7 @@ class CharacterSelectScene : public BaseScene
 
   void applySelectionStyles(bool triggerAttackOnSelected);
   void triggerAttackPreview(CharacterSlot &slot);
+  void drawBackBadge(sf::RenderWindow &window) const;
   void drawStatBar(sf::RenderWindow &window,
                    const sf::Vector2f &pos,
                    int rating,

@@ -51,6 +51,7 @@ private:
   sf::Vector2f velocity{0.0f, 0.0f};
   sf::Vector2f knockbackVelocity{0.0f, 0.0f};
   float attackLungeVelocityX = 0.0f;
+  float minWorldX = 0.0f;
   float worldWidth = 2304.0f;
   bool isGrounded = true;
 
@@ -107,7 +108,8 @@ private:
   Animation charAnim;
   bool faceR = true;
 
-  float getMaxX() const { return std::max(0.0f, worldWidth - spriteFrameWidth); }
+  float getMinX() const { return minWorldX; }
+  float getMaxX() const { return std::max(minWorldX, worldWidth - spriteFrameWidth); }
   void setActiveTexture(const sf::Texture *texture);
   bool consumeStamina(float cost);
   bool startComboAttack(int step);
@@ -123,6 +125,11 @@ public:
 
   void setTerrains(const std::vector<Terrain> *worldTerrains) { terrains = worldTerrains; }
   void setWorldWidth(float levelWidth) { worldWidth = levelWidth; }
+  void setHorizontalBounds(float minX, float maxX)
+  {
+    minWorldX = std::max(0.0f, minX);
+    worldWidth = std::max(minWorldX + spriteFrameWidth, maxX);
+  }
 
   // Manejo de escena
   void update(float elapsed) override;

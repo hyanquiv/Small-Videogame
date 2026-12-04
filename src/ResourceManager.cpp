@@ -8,16 +8,29 @@ ResourceManager &ResourceManager::getInstance()
   return instance;
 }
 
-const sf::Texture &ResourceManager::getTexture(const std::string &path)
+const sf::Texture &ResourceManager::getTexture(const std::string &path, bool smooth)
 {
   auto it = textures.find(path);
   if (it != textures.end())
+  {
+    if (smooth && !it->second.isSmooth())
+    {
+      it->second.setSmooth(true);
+      (void)it->second.generateMipmap();
+    }
     return it->second;
+  }
 
   sf::Texture texture;
   if (!texture.loadFromFile(path))
   {
     throw std::runtime_error("ResourceManager: no se pudo cargar la textura '" + path + "'");
+  }
+
+  if (smooth)
+  {
+    texture.setSmooth(true);
+    (void)texture.generateMipmap();
   }
 
   auto [insertedIt, inserted] = textures.emplace(path, std::move(texture));

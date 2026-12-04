@@ -36,19 +36,16 @@ PlayScene::PlayScene()
   buildEnvironment();
 
   dustTexture = &rm.getTexture("./assets/characters/4 Effects/Run_dust_8x38.png");
-
   pixelFontRef = &rm.getFont("./assets/font/pixelated.ttf");
+
+  // Precalienta Coin.png en ResourceManager para el premio final
+  (void)rm.getTexture("./assets/swamp-game-tileset/4 Animated objects/Coin.png");
 
   scoreText.emplace(*pixelFontRef, "PUNTAJE: 0", 21);
   scoreText->setFillColor(sf::Color::White);
   scoreText->setOutlineColor(sf::Color::Black);
   scoreText->setOutlineThickness(1.5f);
   scoreText->setPosition({10.0f, 6.0f});
-
-  bossNameText.emplace(*pixelFontRef, "BATTLE TURTLE", 15);
-  bossNameText->setFillColor(sf::Color(255, 225, 75));
-  bossNameText->setOutlineColor(sf::Color::Black);
-  bossNameText->setOutlineThickness(1.5f);
 
   comboText.emplace(*pixelFontRef, "", 19);
   comboText->setOutlineColor(sf::Color::Black);
@@ -67,7 +64,7 @@ PlayScene::PlayScene()
   cameraX = std::clamp(player->getCenter().x, windowWidth * 0.5f, worldWidth - windowWidth * 0.5f);
   worldView.setCenter({cameraX, baseViewCenterY});
 
-  // Distribuye enemigos variados a lo largo de las 4 zonas del recorrido
+  // Coloca la cantidad fija y contada de enemigos a lo largo de las zonas 1..3 (sin respawn infinito)
   populateLevelEnemies();
 
   // Musica de partida
@@ -111,7 +108,7 @@ void PlayScene::buildEnvironment()
         ParallaxLayer{sf::Sprite(rm.getTexture(layerPaths[i])), layerFactors[i]});
   }
 
-  // Suelo continuo a lo largo de 2304 px (74 tiles * 32 = 2368 px con margen para screen shake)
+  // Reserva capacidad exacta para evitar realocaciones (suelo + 6 plataformas + 1 plataforma temporal de jefe)
   terrains.reserve(8);
   terrains.emplace_back(
       sf::Vector2f{-32.0f, groundTopY},
@@ -124,8 +121,7 @@ void PlayScene::buildEnvironment()
       "./assets/swamp-game-tileset/1 Tiles/Tile_12.png",
       2);
 
-  // 7 plataformas elevadas one-way distribuidas en distintas alturas a lo largo de los 2304 px
-  auto addPlatform = [&](float x, float y, int tilesX) {
+  auto addPlatform = [&](float x, float y, int tilesX, bool initiallyActive = true) -> std::size_t {
     terrains.emplace_back(
         sf::Vector2f{x, y},
         tilesX,
@@ -134,17 +130,23 @@ void PlayScene::buildEnvironment()
         "./assets/swamp-game-tileset/1 Tiles/Tile_09.png",
         true,
         16.0f);
+    terrains.back().setActive(initiallyActive);
+    return terrains.size() - 1;
   };
 
-  addPlatform(192.0f, 196.0f, 4);  // Zona 1: baja (x = 192..320)
-  addPlatform(416.0f, 136.0f, 4);  // Zona 1-2: alta (x = 416..544)
-  addPlatform(672.0f, 196.0f, 4);  // Zona 2: baja (x = 672..800)
-  addPlatform(928.0f, 140.0f, 5);  // Zona 2: alta (x = 928..1088)
-  addPlatform(1216.0f, 196.0f, 4); // Zona 3: baja (x = 1216..1344)
-  addPlatform(1472.0f, 132.0f, 4); // Zona 3: alta (x = 1472..1600)
-  addPlatform(1792.0f, 196.0f, 5); // Zona 4: acceso al santuario (x = 1792..1952)
+  // 6 plataformas elevadas one-way en las Zonas 1..3 (0..1728)
+  addPlatform(192.0f, 196.0f, 4);  // Zona 1: baja (192..320)
+  addPlatform(416.0f, 136.0f, 4);  // Zona 1-2: alta (416..544)
+  addPlatform(672.0f, 196.0f, 4);  // Zona 2: baja (672..800)
+  addPlatform(928.0f, 140.0f, 5);  // Zona 2: alta (928..1088)
+  addPlatform(1216.0f, 196.0f, 4); // Zona 3: baja (1216..1344)
+  addPlatform(1440.0f, 134.0f, 4); // Zona 3: alta sobre Battle Turtle (1440..1568)
 
-  // Decoracion ambiental en segundo plano y suelo (Willows, Trees, Bushes, Fence, Pointers)
+  // Plataforma temporal central de la sala del jefe Centipede (1952..2080, y = 198):
+  // aparece solo durante Centipede_attack4 y su aturdimiento por choque contra pared
+  bossTempPlatformIndex = addPlatform(1952.0f, 198.0f, 4, false);
+
+  // Decoracion ambiental del pantano
   auto addProp = [&](std::vector<sf::Sprite> &target, const char *path, float x, float surfaceY) {
     const sf::Texture &tex = rm.getTexture(path);
     sf::Sprite prop(tex);
@@ -152,18 +154,18 @@ void PlayScene::buildEnvironment()
     target.push_back(prop);
   };
 
-  // Sauces y arboles distribuidos en las 4 pantallas
+  // Sauces y arboles de fondo en las 4 zonas
   addProp(bgProps, "./assets/swamp-game-tileset/3 Objects/Willows/1.png", -12.0f, groundTopY);
   addProp(bgProps, "./assets/swamp-game-tileset/3 Objects/Trees/1.png", 265.0f, groundTopY);
   addProp(bgProps, "./assets/swamp-game-tileset/3 Objects/Trees/2.png", 545.0f, groundTopY);
   addProp(bgProps, "./assets/swamp-game-tileset/3 Objects/Willows/2.png", 760.0f, groundTopY);
   addProp(bgProps, "./assets/swamp-game-tileset/3 Objects/Trees/3.png", 1075.0f, groundTopY);
-  addProp(bgProps, "./assets/swamp-game-tileset/3 Objects/Trees/1.png", 1375.0f, groundTopY);
+  addProp(bgProps, "./assets/swamp-game-tileset/3 Objects/Trees/1.png", 1365.0f, groundTopY);
   addProp(bgProps, "./assets/swamp-game-tileset/3 Objects/Willows/3.png", 1605.0f, groundTopY);
-  addProp(bgProps, "./assets/swamp-game-tileset/3 Objects/Trees/2.png", 1920.0f, groundTopY);
+  addProp(bgProps, "./assets/swamp-game-tileset/3 Objects/Trees/2.png", 1810.0f, groundTopY);
   addProp(bgProps, "./assets/swamp-game-tileset/3 Objects/Willows/1.png", 2180.0f, groundTopY);
 
-  // Vallas, carteles indicadores y arbustos a lo largo del camino
+  // Vallas, senales y arbustos
   addProp(fgProps, "./assets/swamp-game-tileset/3 Objects/Fence/1.png", 34.0f, groundTopY);
   addProp(fgProps, "./assets/swamp-game-tileset/3 Objects/Fence/2.png", 58.0f, groundTopY);
   addProp(fgProps, "./assets/swamp-game-tileset/3 Objects/Pointers/1.png", 148.0f, groundTopY);
@@ -178,14 +180,10 @@ void PlayScene::buildEnvironment()
 
   addProp(fgProps, "./assets/swamp-game-tileset/3 Objects/Pointers/3.png", 1175.0f, groundTopY);
   addProp(fgProps, "./assets/swamp-game-tileset/3 Objects/Bushes/8.png", 1310.0f, groundTopY);
-  addProp(fgProps, "./assets/swamp-game-tileset/3 Objects/Bushes/4.png", 1545.0f, 132.0f);
+  addProp(fgProps, "./assets/swamp-game-tileset/3 Objects/Pointers/1.png", 1700.0f, groundTopY);
+  addProp(fgProps, "./assets/swamp-game-tileset/3 Objects/Bushes/5.png", 2245.0f, groundTopY);
 
-  addProp(fgProps, "./assets/swamp-game-tileset/3 Objects/Pointers/1.png", 1742.0f, groundTopY);
-  addProp(fgProps, "./assets/swamp-game-tileset/3 Objects/Fence/1.png", 2060.0f, groundTopY);
-  addProp(fgProps, "./assets/swamp-game-tileset/3 Objects/Fence/2.png", 2084.0f, groundTopY);
-  addProp(fgProps, "./assets/swamp-game-tileset/3 Objects/Bushes/5.png", 2225.0f, groundTopY);
-
-  // Cajas de madera destructibles (Boxes/1..3) para obtener puntos y estamina
+  // Cajas destructibles de madera (Boxes/1..3) distribuidas en las Zonas 1..3
   auto addCrate = [&](const char *path, float x, float surfaceY) {
     const sf::Texture &tex = rm.getTexture(path);
     sf::Sprite sp(tex);
@@ -203,17 +201,17 @@ void PlayScene::buildEnvironment()
   addCrate("./assets/swamp-game-tileset/3 Objects/Boxes/1.png", 268.0f, 196.0f);
   addCrate("./assets/swamp-game-tileset/3 Objects/Boxes/2.png", 560.0f, groundTopY);
   addCrate("./assets/swamp-game-tileset/3 Objects/Boxes/3.png", 985.0f, 140.0f);
-  addCrate("./assets/swamp-game-tileset/3 Objects/Boxes/1.png", 1365.0f, groundTopY);
-  addCrate("./assets/swamp-game-tileset/3 Objects/Boxes/2.png", 1500.0f, 132.0f);
-  addCrate("./assets/swamp-game-tileset/3 Objects/Boxes/3.png", 1865.0f, 196.0f);
+  addCrate("./assets/swamp-game-tileset/3 Objects/Boxes/1.png", 1140.0f, groundTopY);
+  addCrate("./assets/swamp-game-tileset/3 Objects/Boxes/2.png", 1350.0f, groundTopY);
+  addCrate("./assets/swamp-game-tileset/3 Objects/Boxes/3.png", 1500.0f, 134.0f);
 
-  // Cofre y Runa animados al final del recorrido (x = 2165): curacion completa + bonificacion
+  // Santuario de curacion justo antes de la sala del jefe (x = 1650): vida completa + 150 pts
   const sf::Texture &chestTex = rm.getTexture("./assets/swamp-game-tileset/4 Animated objects/Chest.png");
   chestSprite.emplace(chestTex);
   chestAnim.setAnim(&chestTex, 4, 0.12f);
   chestAnim.updateAnim(0.0f, true, true, false);
   chestSprite->setTextureRect(chestAnim.uvRect);
-  chestSprite->setPosition({2164.0f, groundTopY - 32.0f});
+  chestSprite->setPosition({1648.0f, groundTopY - 32.0f});
 
   const sf::Texture &runeTex = rm.getTexture("./assets/swamp-game-tileset/4 Animated objects/Rune.png");
   runeSprite.emplace(runeTex);
@@ -221,36 +219,43 @@ void PlayScene::buildEnvironment()
   runeAnim.updateAnim(0.0f, true, true, true);
   runeSprite->setTextureRect(runeAnim.uvRect);
   runeSprite->setScale({1.3f, 1.3f});
+  runeBaseX = 1654.0f;
   runeBaseY = groundTopY - 56.0f;
-  runeSprite->setPosition({2170.0f, runeBaseY});
+  runeSprite->setPosition({runeBaseX, runeBaseY});
 
-  shrineHitbox = sf::FloatRect({2160.0f, groundTopY - 58.0f}, {40.0f, 58.0f});
+  shrineHitbox = sf::FloatRect({1644.0f, groundTopY - 58.0f}, {40.0f, 58.0f});
 }
 
 void PlayScene::populateLevelEnemies()
 {
+  // Poblacion fija y curada en las Zonas 1..3 (sin respawn infinito).
+  // Cada enemigo respeta su limite antes de la sala del jefe (x < 1712).
+  auto placeLimited = [&](EnemyType type, const sf::Vector2f &pos, float minX, float maxX) {
+    Enemy *e = spawnEnemy(type, pos);
+    if (e != nullptr)
+      e->setHorizontalBounds(minX, maxX);
+  };
+
   // Zona 1 (0..576)
-  spawnEnemy(EnemyType::Hyena, sf::Vector2f{410.0f, groundTopY});
-  spawnEnemy(EnemyType::Vulture, sf::Vector2f{475.0f, 92.0f});
+  placeLimited(EnemyType::Hyena, {395.0f, groundTopY}, 0.0f, bossRoomStartX - 16.0f);
+  placeLimited(EnemyType::Vulture, {475.0f, 92.0f}, 0.0f, bossRoomStartX - 16.0f);
 
   // Zona 2 (576..1152)
-  spawnEnemy(EnemyType::Scorpio, sf::Vector2f{740.0f, groundTopY});
-  spawnEnemy(EnemyType::Mummy, sf::Vector2f{990.0f, 140.0f});
+  placeLimited(EnemyType::Scorpio, {730.0f, groundTopY}, 0.0f, bossRoomStartX - 16.0f);
+  placeLimited(EnemyType::Mummy, {985.0f, 140.0f}, 0.0f, bossRoomStartX - 16.0f);
+  placeLimited(EnemyType::Hyena, {1055.0f, groundTopY}, 0.0f, bossRoomStartX - 16.0f);
 
-  // Zona 3 (1152..1728)
-  spawnEnemy(EnemyType::Hyena, sf::Vector2f{1270.0f, groundTopY});
-  spawnEnemy(EnemyType::Vulture, sf::Vector2f{1420.0f, 84.0f});
-  spawnEnemy(EnemyType::Mummy, sf::Vector2f{1600.0f, groundTopY});
-
-  // Zona 4 (1728..2304): guardianes del santuario final
-  spawnEnemy(EnemyType::Scorpio, sf::Vector2f{1845.0f, 196.0f});
-  spawnEnemy(EnemyType::Mummy, sf::Vector2f{2030.0f, groundTopY});
+  // Zona 3 (1152..1728): antesala y guardian de elite Battle Turtle con doble canon
+  placeLimited(EnemyType::Vulture, {1245.0f, 84.0f}, 0.0f, bossRoomStartX - 16.0f);
+  placeLimited(EnemyType::Scorpio, {1310.0f, groundTopY}, 0.0f, bossRoomStartX - 16.0f);
+  placeLimited(EnemyType::Mummy, {1475.0f, 134.0f}, 0.0f, bossRoomStartX - 16.0f);
+  placeLimited(EnemyType::BattleTurtle, {1510.0f, groundTopY}, 1180.0f, 1695.0f);
 }
 
-void PlayScene::spawnEnemy(EnemyType type, std::optional<sf::Vector2f> fixedSpawnPos)
+Enemy *PlayScene::spawnEnemy(EnemyType type, const sf::Vector2f &fixedSpawnPos)
 {
   const sf::Vector2f avoidPos = (player != nullptr) ? player->getPosition() : sf::Vector2f{90.0f, 213.0f};
-  auto enemy = std::make_unique<Enemy>(type, avoidPos, speedScale, &terrains, worldWidth, fixedSpawnPos);
+  auto enemy = std::make_unique<Enemy>(type, avoidPos, 1.0f, &terrains, worldWidth, fixedSpawnPos);
   Enemy *rawEnemy = enemy.get();
   if (player != nullptr)
     rawEnemy->setTargetPosition(player->getCenter());
@@ -260,29 +265,100 @@ void PlayScene::spawnEnemy(EnemyType type, std::optional<sf::Vector2f> fixedSpaw
     activeBoss = rawEnemy;
 
   add(std::move(enemy));
+  return rawEnemy;
 }
 
-EnemyType PlayScene::pickNextRegularEnemyType()
+void PlayScene::enterBossRoom()
 {
-  constexpr std::array<EnemyType, 4> cycle = {
-      EnemyType::Mummy,
-      EnemyType::Hyena,
-      EnemyType::Scorpio,
-      EnemyType::Vulture};
-  const EnemyType chosen = cycle[static_cast<std::size_t>(spawnCounter) % cycle.size()];
-  ++spawnCounter;
-  return chosen;
-}
+  if (bossRoomLocked)
+    return;
 
-int PlayScene::countRegularEnemies() const
-{
-  int count = 0;
-  for (const Enemy *enemy : enemies)
+  bossRoomLocked = true;
+  bossSpawned = true;
+  bossDisplayedHpRatio = 1.0f;
+
+  // Encierra al jugador dentro de la sala dedicada de 576x324 (1728..2304)
+  if (player != nullptr)
+    player->setHorizontalBounds(bossRoomStartX + 8.0f, worldWidth);
+
+  // Ningun enemigo exterior puede entrar en la sala del jefe
+  for (Enemy *e : enemies)
   {
-    if (!enemy->isBoss() && !enemy->isDying())
-      ++count;
+    if (!e->isBoss())
+      e->setHorizontalBounds(0.0f, bossRoomStartX - 24.0f);
   }
-  return count;
+
+  // Elimina proyectiles remanentes fuera de la sala
+  projectiles.clear();
+
+  // Invoca al jefe final Centipede en el extremo derecho de la arena
+  Enemy *boss = spawnEnemy(EnemyType::Centipede, {2175.0f, groundTopY});
+  if (boss != nullptr)
+  {
+    boss->setHorizontalBounds(bossRoomStartX + 8.0f, worldWidth);
+    activeBoss = boss;
+  }
+
+  triggerScreenShake(5.5f, 0.26f);
+  SoundManager::play(SoundId::Hurt, 76.0f, 0.56f);
+  showComboBanner("JEFE FINAL: CENTIPEDE", sf::Color(255, 195, 80), 20, 2.1f);
+}
+
+void PlayScene::spawnVictoryCoin(float worldX)
+{
+  if (victoryCoinSpawned)
+    return;
+
+  auto &rm = ResourceManager::getInstance();
+  const sf::Texture &coinTex = rm.getTexture("./assets/swamp-game-tileset/4 Animated objects/Coin.png");
+  victoryCoinSprite.emplace(coinTex);
+  victoryCoinAnim.setAnim(&coinTex, 4, 0.11f);
+  victoryCoinAnim.updateAnim(0.0f, true, true, true);
+  victoryCoinSprite->setTextureRect(victoryCoinAnim.uvRect);
+  victoryCoinSprite->setOrigin({5.0f, 5.0f});
+  victoryCoinSprite->setScale({2.4f, 2.4f});
+
+  victoryCoinBaseX = std::clamp(worldX, bossRoomStartX + 96.0f, worldWidth - 96.0f);
+  victoryCoinBaseY = groundTopY - 26.0f;
+  victoryCoinBobTime = 0.0f;
+  victoryCoinSprite->setPosition({victoryCoinBaseX, victoryCoinBaseY});
+  victoryCoinHitbox = sf::FloatRect({victoryCoinBaseX - 14.0f, victoryCoinBaseY - 14.0f}, {28.0f, 28.0f});
+  victoryCoinSpawned = true;
+
+  spawnDustEffect({victoryCoinBaseX, victoryCoinBaseY}, 2.4f, sf::Color(255, 240, 120));
+  spawnFloatingText("RECOGE LA MONEDA!", {victoryCoinBaseX, victoryCoinBaseY - 30.0f}, sf::Color(255, 232, 85), 18, 1.8f);
+  showComboBanner("CENTIPEDE DERROTADO!", sf::Color(140, 255, 150), 20, 2.2f);
+  SoundManager::play(SoundId::Heal, 82.0f, 1.08f);
+}
+
+void PlayScene::spawnProjectile(const ProjectileSpawnRequest &req)
+{
+  auto &rm = ResourceManager::getInstance();
+  const sf::Texture &tex = rm.getTexture(req.texturePath);
+  const sf::Vector2u sz = tex.getSize();
+  const int w = static_cast<int>(sz.x);
+  const int h = static_cast<int>(sz.y);
+
+  sf::Sprite sp(tex);
+  // Bullet1..4 apuntan nativamente hacia la IZQUIERDA; se invierten horizontalmente al disparar a la derecha
+  if (req.faceRight)
+    sp.setTextureRect(sf::IntRect({w, 0}, {-w, h}));
+  else
+    sp.setTextureRect(sf::IntRect({0, 0}, {w, h}));
+
+  sp.setOrigin({static_cast<float>(w) * 0.5f, static_cast<float>(h) * 0.5f});
+  constexpr float scale = 1.35f;
+  sp.setScale({scale, scale});
+  sp.setPosition(req.position);
+
+  const float hbW = std::max(8.0f, static_cast<float>(w) * scale * 0.78f);
+  const float hbH = std::max(8.0f, static_cast<float>(h) * scale * 0.78f);
+  sf::FloatRect hb({req.position.x - hbW * 0.5f, req.position.y - hbH * 0.5f}, {hbW, hbH});
+
+  projectiles.push_back(Projectile{std::move(sp), req.velocity, hb, false, true, 3.2f, req.owner});
+
+  spawnDustEffect(req.position, 0.95f, sf::Color(255, 210, 130));
+  SoundManager::play(SoundId::Hit, 56.0f, 1.34f);
 }
 
 void PlayScene::spawnDustEffect(const sf::Vector2f &centerPos, float scale, const sf::Color &tint)
@@ -293,7 +369,7 @@ void PlayScene::spawnDustEffect(const sf::Vector2f &centerPos, float scale, cons
   DustEffect fx{sf::Sprite(*dustTexture), Animation(dustTexture, 6, 0.055f)};
   fx.anim.updateAnim(0.0f, true, true, false);
   fx.sprite.setTextureRect(fx.anim.uvRect);
-  fx.sprite.setOrigin({19.0f, 4.0f}); // centro de 1 frame (38x8)
+  fx.sprite.setOrigin({19.0f, 4.0f});
   fx.sprite.setScale({scale, scale});
   fx.sprite.setColor(tint);
   fx.sprite.setPosition(centerPos);
@@ -364,8 +440,14 @@ void PlayScene::triggerScreenShake(float intensity, float duration)
 
 void PlayScene::updateCamera(float elapsed)
 {
-  // Seguimiento horizontal suave del jugador dentro de [288, 2304 - 288]
-  if (player != nullptr)
+  if (bossRoomLocked)
+  {
+    const float smoothFactor = std::min(1.0f, 6.5f * elapsed);
+    cameraX += (bossArenaCenterX - cameraX) * smoothFactor;
+    if (std::abs(bossArenaCenterX - cameraX) < 0.5f)
+      cameraX = bossArenaCenterX;
+  }
+  else if (player != nullptr)
   {
     const float targetX = std::clamp(
         player->getCenter().x,
@@ -400,6 +482,134 @@ void PlayScene::updateCamera(float elapsed)
   worldView.setCenter({cameraX + offsetX, baseViewCenterY + offsetY});
 }
 
+void PlayScene::updateProjectiles(float elapsed,
+                                  const sf::FloatRect &playerBox,
+                                  const std::optional<sf::FloatRect> &attackBox)
+{
+  for (auto &proj : projectiles)
+  {
+    if (!proj.active)
+      continue;
+
+    proj.lifetime -= elapsed;
+    if (proj.lifetime <= 0.0f)
+    {
+      proj.active = false;
+      continue;
+    }
+
+    proj.sprite.move(proj.velocity * elapsed);
+    const sf::Vector2f pos = proj.sprite.getPosition();
+    proj.hitbox.position = {pos.x - proj.hitbox.size.x * 0.5f, pos.y - proj.hitbox.size.y * 0.5f};
+
+    // Destruccion al salir de los limites del nivel o impactar el suelo
+    const float maxAllowedX = bossRoomLocked ? worldWidth : (bossRoomStartX + 40.0f);
+    if (pos.x < -20.0f || pos.x > maxAllowedX || pos.y < -30.0f || pos.y > groundTopY + 4.0f)
+    {
+      if (pos.y > groundTopY + 4.0f)
+        spawnDustEffect({pos.x, groundTopY - 2.0f}, 0.9f, sf::Color(220, 195, 145));
+      proj.active = false;
+      continue;
+    }
+
+    // 1. PARRY / DESVIO DE PROYECTIL (evaluado ANTES del dano al jugador)
+    if (!proj.reflected && attackBox.has_value() && attackBox->findIntersection(proj.hitbox).has_value())
+    {
+      proj.reflected = true;
+      proj.velocity = {-proj.velocity.x * 1.38f, -proj.velocity.y * 1.38f};
+      proj.lifetime = 2.4f;
+
+      const sf::Vector2u sz = proj.sprite.getTexture().getSize();
+      const int w = static_cast<int>(sz.x);
+      const int h = static_cast<int>(sz.y);
+      const bool goingRight = (proj.velocity.x >= 0.0f);
+      const bool goingDown = (proj.velocity.y > 10.0f);
+      const int left = goingRight ? w : 0;
+      const int rectW = goingRight ? -w : w;
+      const int top = goingDown ? h : 0;
+      const int rectH = goingDown ? -h : h;
+      proj.sprite.setTextureRect(sf::IntRect({left, top}, {rectW, rectH}));
+      proj.sprite.setColor(sf::Color(255, 245, 150));
+
+      player->restoreStamina(15.0f);
+      SoundManager::play(SoundId::Parry, 82.0f, 1.08f);
+      triggerScreenShake(4.8f, 0.12f);
+      hitStopTimer = std::max(hitStopTimer, 0.030f);
+      spawnDustEffect(pos, 1.9f, sf::Color(255, 245, 160));
+      spawnFloatingText("PARRY!", {pos.x, pos.y - 22.0f}, sf::Color(255, 235, 95), 18, 0.85f);
+      showComboBanner("PROYECTIL DESVIADO!", sf::Color(255, 235, 95), 18, 1.15f);
+      continue;
+    }
+
+    // 2. Proyectil desviado golpea a los enemigos (con bonificacion de Parry Kill x2)
+    if (proj.reflected)
+    {
+      for (Enemy *enemy : enemies)
+      {
+        if (enemy->isDying())
+          continue;
+
+        const sf::FloatRect enemyBox = enemy->getHitbox();
+        if (!proj.hitbox.findIntersection(enemyBox).has_value())
+          continue;
+
+        const float knockDir = (proj.velocity.x >= 0.0f) ? 1.0f : -1.0f;
+        enemy->markParryBonus(2.0f);
+        if (enemy->takeDamage(3, knockDir, 1.35f, 0))
+        {
+          SoundManager::play(SoundId::Hit, 80.0f, 0.92f);
+          triggerScreenShake(5.0f, 0.13f);
+          spawnDustEffect(pos, 2.0f, sf::Color(255, 235, 125));
+
+          if (enemy->isDying())
+          {
+            const int pts = enemy->getScoreValue() * 2;
+            score += static_cast<float>(pts);
+            spawnFloatingText(
+                "+" + std::to_string(pts) + " PARRY KILL!",
+                {enemyBox.position.x + enemyBox.size.x * 0.5f, enemyBox.position.y - 24.0f},
+                sf::Color(255, 230, 75),
+                18,
+                1.15f);
+            showComboBanner("PARRY KILL! x2", sf::Color(255, 230, 75), 20, 1.35f);
+
+            if (player->heal(1))
+            {
+              SoundManager::play(SoundId::Heal, 66.0f);
+              const sf::Vector2f pc = player->getCenter();
+              spawnFloatingText("+1 HP", {pc.x, playerBox.position.y - 16.0f}, sf::Color(115, 255, 135), 16, 0.80f);
+            }
+          }
+        }
+
+        proj.active = false;
+        break;
+      }
+      continue;
+    }
+
+    // 3. Proyectil enemigo impacta al jugador (se esquiva rodando gracias a los i-frames)
+    if (!player->isDead() && !player->isRollingNow() && playerBox.findIntersection(proj.hitbox).has_value())
+    {
+      proj.active = false;
+      spawnDustEffect(pos, 1.5f, sf::Color(255, 165, 110));
+      if (player->takeDamage(1))
+      {
+        const float dirX = (proj.velocity.x >= 0.0f) ? 1.0f : -1.0f;
+        player->applyKnockback(dirX, 220.0f, -120.0f, true);
+        triggerScreenShake(4.2f, 0.12f);
+      }
+    }
+  }
+
+  projectiles.erase(
+      std::remove_if(
+          projectiles.begin(),
+          projectiles.end(),
+          [](const Projectile &p) { return !p.active; }),
+      projectiles.end());
+}
+
 void PlayScene::showComboBanner(const std::string &label,
                                 const sf::Color &color,
                                 unsigned int fontSize,
@@ -425,7 +635,6 @@ void PlayScene::enterPause()
 
   SoundManager::play(SoundId::MenuSelect, 60.0f);
 
-  // Captura el estado actual de teclas para evitar pulsaciones arrastradas desde el combate
   prevPauseUp = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up) ||
                 sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W);
   prevPauseDown = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down) ||
@@ -544,7 +753,7 @@ void PlayScene::update(float elapsed)
   const bool justPressedPause = pauseKeyNow && !prevPauseKey;
   prevPauseKey = pauseKeyNow;
 
-  if (justPressedPause && player != nullptr && !player->isDead())
+  if (justPressedPause && player != nullptr && !player->isDead() && !victoryTriggered)
   {
     if (!isPaused)
       enterPause();
@@ -558,6 +767,8 @@ void PlayScene::update(float elapsed)
     updatePauseMenu();
     return;
   }
+
+  bossGateAnimTime += elapsed;
 
   // Camara, screen shake y textos siempre avanzan en tiempo real
   updateCamera(elapsed);
@@ -594,7 +805,14 @@ void PlayScene::update(float elapsed)
           [](const ParryImmunity &imm) { return imm.timer <= 0.0f; }),
       parryImmunities.end());
 
-  // Actualiza objetivo de persecucion para los enemigos
+  // Comprueba entrada a la sala final del jefe (x >= 1728)
+  if (!bossRoomLocked && player != nullptr && !player->isDead() &&
+      player->getCenter().x >= bossRoomStartX + 18.0f)
+  {
+    enterBossRoom();
+  }
+
+  // Actualiza objetivo de persecucion para todos los enemigos
   if (player != nullptr)
   {
     const sf::Vector2f playerCenter = player->getCenter();
@@ -605,18 +823,103 @@ void PlayScene::update(float elapsed)
   // Actualiza entidades (Character y Enemies)
   BaseScene::update(elapsed);
 
+  // Recolecta proyectiles disparados por Battle Turtle
+  for (Enemy *enemy : enemies)
+  {
+    auto spawned = enemy->consumePendingProjectiles();
+    for (const auto &req : spawned)
+      spawnProjectile(req);
+  }
+
+  // Sincroniza plataforma temporal y eventos especiales del jefe Centipede
+  if (activeBoss != nullptr && activeBoss->getType() == EnemyType::Centipede)
+  {
+    const float targetHpRatio = std::clamp(
+        static_cast<float>(activeBoss->getHP()) / static_cast<float>(std::max(1, activeBoss->getMaxHP())),
+        0.0f,
+        1.0f);
+    if (bossDisplayedHpRatio > targetHpRatio)
+      bossDisplayedHpRatio = std::max(targetHpRatio, bossDisplayedHpRatio - 0.55f * elapsed);
+    else
+      bossDisplayedHpRatio = targetHpRatio;
+
+    const bool shouldShowTempPlatform = activeBoss->wantsTemporaryBossPlatform();
+    if (bossTempPlatformIndex < terrains.size())
+    {
+      terrains[bossTempPlatformIndex].setActive(shouldShowTempPlatform);
+      if (shouldShowTempPlatform != bossTempPlatformWasActive)
+      {
+        bossTempPlatformWasActive = shouldShowTempPlatform;
+        const sf::Color puffColor = shouldShowTempPlatform
+            ? sf::Color(160, 245, 130)
+            : sf::Color(180, 190, 170);
+        for (float px = 1968.0f; px <= 2064.0f; px += 32.0f)
+          spawnDustEffect({px, 202.0f}, 1.35f, puffColor);
+
+        if (shouldShowTempPlatform)
+          spawnFloatingText("PLATAFORMA!", {2016.0f, 168.0f}, sf::Color(150, 250, 145), 16, 1.0f);
+      }
+    }
+
+    const sf::FloatRect bossBox = activeBoss->getHitbox();
+    const sf::Vector2f bossCenter = activeBoss->getCenter();
+
+    if (activeBoss->consumeChargeStartEvent())
+    {
+      SoundManager::play(SoundId::Hurt, 74.0f, 0.68f);
+      triggerScreenShake(3.2f, 0.22f);
+      spawnFloatingText("CARGA!", {bossCenter.x, bossBox.position.y - 26.0f}, sf::Color(255, 170, 65), 20, 1.05f);
+    }
+
+    if (activeBoss->isTrainCharging())
+    {
+      bossChargeDustTimer -= elapsed;
+      if (bossChargeDustTimer <= 0.0f)
+      {
+        bossChargeDustTimer = 0.065f;
+        spawnDustEffect({bossCenter.x, groundTopY - 4.0f}, 1.3f, sf::Color(215, 200, 155));
+        triggerScreenShake(2.2f, 0.08f);
+      }
+    }
+
+    if (activeBoss->consumeWallCrashEvent())
+    {
+      SoundManager::play(SoundId::Hit, 92.0f, 0.62f);
+      triggerScreenShake(8.2f, 0.30f);
+      spawnDustEffect(bossCenter, 2.7f, sf::Color(255, 225, 140));
+      spawnFloatingText("ATURDIDO!", {bossCenter.x, bossBox.position.y - 26.0f}, sf::Color(255, 235, 85), 20, 1.45f);
+      showComboBanner("CENTIPEDE ATURDIDO!", sf::Color(255, 235, 85), 19, 1.55f);
+    }
+  }
+  else if (bossTempPlatformIndex < terrains.size() && bossTempPlatformWasActive)
+  {
+    terrains[bossTempPlatformIndex].setActive(false);
+    bossTempPlatformWasActive = false;
+  }
+
   // Actualiza animaciones del santuario (Runa y Cofre)
   if (!shrineClaimed && runeSprite)
   {
     shrineBobTime += elapsed;
     runeAnim.updateAnim(elapsed, true, true, true);
     runeSprite->setTextureRect(runeAnim.uvRect);
-    runeSprite->setPosition({2170.0f, runeBaseY + std::sin(shrineBobTime * 3.5f) * 3.5f});
+    runeSprite->setPosition({runeBaseX, runeBaseY + std::sin(shrineBobTime * 3.5f) * 3.5f});
   }
   else if (shrineClaimed && chestSprite)
   {
     chestAnim.updateAnim(elapsed, true, true, false);
     chestSprite->setTextureRect(chestAnim.uvRect);
+  }
+
+  // Actualiza animacion de la moneda de victoria si ya aparecio
+  if (victoryCoinSpawned && victoryCoinSprite)
+  {
+    victoryCoinBobTime += elapsed;
+    victoryCoinAnim.updateAnim(elapsed, true, true, true);
+    victoryCoinSprite->setTextureRect(victoryCoinAnim.uvRect);
+    const float bobY = victoryCoinBaseY + std::sin(victoryCoinBobTime * 4.2f) * 4.0f;
+    victoryCoinSprite->setPosition({victoryCoinBaseX, bobY});
+    victoryCoinHitbox.position = {victoryCoinBaseX - 14.0f, bobY - 14.0f};
   }
 
   // Actualiza y limpia efectos breves de polvo / destello de Parry
@@ -632,24 +935,32 @@ void PlayScene::update(float elapsed)
           [](const DustEffect &fx) { return fx.anim.isFinished(); }),
       dustEffects.end());
 
-  // Elimina enemigos que finalizaron su animacion de muerte
+  // Elimina enemigos que finalizaron su animacion de muerte (y suelta la Moneda al morir Centipede)
   bool removedDead = false;
   for (auto it = enemies.begin(); it != enemies.end();)
   {
     Enemy *enemy = *it;
     if (enemy->isDeathAnimFinished())
     {
+      const bool wasFinalBoss = (enemy == activeBoss && enemy->getType() == EnemyType::Centipede);
+      const float deathCenterX = enemy->getCenter().x;
+
       parryImmunities.erase(
           std::remove_if(
               parryImmunities.begin(),
               parryImmunities.end(),
               [enemy](const ParryImmunity &imm) { return imm.enemy == enemy; }),
           parryImmunities.end());
+
       if (enemy == activeBoss)
         activeBoss = nullptr;
+
       remove(enemy);
       it = enemies.erase(it);
       removedDead = true;
+
+      if (wasFinalBoss)
+        spawnVictoryCoin(deathCenterX);
     }
     else
     {
@@ -659,16 +970,14 @@ void PlayScene::update(float elapsed)
   if (removedDead)
     flushRemovals();
 
-  // Si termino la animacion de muerte del jugador, pasa a EndScene
+  // Si termino la animacion de muerte del jugador, guarda record del personaje y pasa a EndScene (Game Over)
   if (player->isDeathAnimFinished())
   {
-    Global::updateHighScore(static_cast<int>(score));
-    Game::getInstance().switchScene(std::make_unique<EndScene>());
+    const int finalScore = static_cast<int>(std::round(score));
+    const bool beatRecord = Global::updateHighScore(Global::selectedCharacter, finalScore);
+    Game::getInstance().switchScene(std::make_unique<EndScene>(false, finalScore, beatRecord));
     return;
   }
-
-  if (bossCooldownTimer > 0.0f)
-    bossCooldownTimer = std::max(0.0f, bossCooldownTimer - elapsed);
 
   if (!player->isDead())
   {
@@ -678,7 +987,6 @@ void PlayScene::update(float elapsed)
 
     // =========================================================================
     // 1. PRIORIDAD ABSOLUTA DE ATAQUE DEL JUGADOR (PARRY / CLASH + COMBO)
-    //    Se evalua ANTES que cualquier dano de contacto o ataque enemigo.
     // =========================================================================
     if (attackBox.has_value())
     {
@@ -690,6 +998,7 @@ void PlayScene::update(float elapsed)
       bool landedNormalHit = false;
       bool triggeredParry = false;
       bool finisherKill = false;
+      bool anyParryKill = false;
 
       for (Enemy *enemy : enemies)
       {
@@ -710,7 +1019,7 @@ void PlayScene::update(float elapsed)
             enemyBox.position.y + enemyBox.size.y * 0.5f};
         const float knockDir = (enemyCenter.x >= playerCenter.x) ? 1.0f : -1.0f;
 
-        // Detecta choque simultaneo (enemigo atacando o intentando danar al jugador en este frame)
+        const bool hadParryBonus = enemy->isParryBonusActive();
         const bool enemyAttemptingDamage =
             enemy->isAttackThreatening() ||
             playerBox.findIntersection(enemyBox).has_value() ||
@@ -722,15 +1031,12 @@ void PlayScene::update(float elapsed)
           if (isParryClash)
           {
             triggeredParry = true;
-            // 1. Anula dano y otorga inmunidad breve (0.25 s) frente a este enemigo
             grantParryImmunity(enemy, 0.25f);
-            // 2. Reembolsa +20 de estamina y aplica stun de 0.65 s si sobrevive
             player->restoreStamina(20.0f);
             if (!enemy->isDying())
             {
               enemy->applyParryStun(knockDir, 0.65f);
             }
-            // 3. Destello blanco/dorado en el punto de choque y texto flotante "PARRY!"
             const sf::Vector2f clashPos{
                 (playerCenter.x + enemyCenter.x) * 0.5f,
                 (playerCenter.y + enemyCenter.y) * 0.5f - 6.0f};
@@ -748,14 +1054,36 @@ void PlayScene::update(float elapsed)
 
           if (enemy->isDying())
           {
-            const float scoreMult = (comboStep == 3) ? 1.5f : 1.0f;
-            score += std::round(static_cast<float>(enemy->getScoreValue()) * scoreMult);
-            if (comboStep == 3)
-              finisherKill = true;
-            if (enemy->isBoss())
-              bossCooldownTimer = 2.5f;
+            const bool parryKill = isParryClash || hadParryBonus;
+            if (parryKill)
+            {
+              anyParryKill = true;
+              const int pts = enemy->getScoreValue() * 2;
+              score += static_cast<float>(pts);
+              spawnFloatingText(
+                  "+" + std::to_string(pts) + " PARRY KILL!",
+                  {enemyCenter.x, enemyBox.position.y - 26.0f},
+                  sf::Color(255, 230, 75),
+                  18,
+                  1.20f);
+            }
+            else
+            {
+              const float scoreMult = (comboStep == 3) ? 1.5f : 1.0f;
+              const int pts = static_cast<int>(std::round(static_cast<float>(enemy->getScoreValue()) * scoreMult));
+              score += static_cast<float>(pts);
+              if (comboStep == 3)
+                finisherKill = true;
+            }
 
-            // Curacion al matar (Rally / Lifesteal): +1 HP hasta maxHP + destello verde
+            if (enemy->isBoss())
+            {
+              triggerScreenShake(9.0f, 0.35f);
+              hitStopTimer = std::max(hitStopTimer, 0.08f);
+              spawnDustEffect(enemyCenter, 3.0f, sf::Color(255, 220, 120));
+            }
+
+            // Curacion por baja (Rally): +1 HP hasta maxHP
             if (player->heal(1))
             {
               SoundManager::play(SoundId::Heal, 66.0f);
@@ -765,7 +1093,14 @@ void PlayScene::update(float elapsed)
         }
       }
 
-      if (triggeredParry)
+      if (anyParryKill)
+      {
+        SoundManager::play(SoundId::Parry, 90.0f, 1.08f);
+        triggerScreenShake(7.2f, 0.18f);
+        hitStopTimer = std::max(hitStopTimer, 0.050f);
+        showComboBanner("PARRY KILL! x2 PTS", sf::Color(255, 230, 75), 20, 1.40f);
+      }
+      else if (triggeredParry)
       {
         SoundManager::play(SoundId::Parry, 86.0f);
         triggerScreenShake(6.5f, 0.16f);
@@ -801,7 +1136,7 @@ void PlayScene::update(float elapsed)
         }
       }
 
-      // Cajas destructibles de madera (Boxes/1..3): otorgan puntos y estamina
+      // Cajas destructibles de madera (Boxes/1..3): +10 pts y +25 estamina
       for (auto &crate : crates)
       {
         if (crate.destroyed)
@@ -823,7 +1158,10 @@ void PlayScene::update(float elapsed)
       }
     }
 
-    // Santuario animado al final del nivel (Chest + Rune): curacion completa y +150 puntos
+    // Actualiza proyectiles de Battle Turtle (incluyendo desvio por Parry y esquiva con Dodge Roll)
+    updateProjectiles(elapsed, playerBox, attackBox);
+
+    // Santuario de curacion antes de la sala del jefe: curacion completa y +150 puntos
     if (!shrineClaimed)
     {
       const bool touchedShrine =
@@ -845,11 +1183,23 @@ void PlayScene::update(float elapsed)
       }
     }
 
+    // Recoleccion de la Moneda animada final -> Victoria + guardado de record del personaje
+    if (victoryCoinSpawned && !victoryTriggered &&
+        playerBox.findIntersection(victoryCoinHitbox).has_value())
+    {
+      victoryTriggered = true;
+      score += 300.0f;
+      const int finalScore = static_cast<int>(std::round(score));
+      const bool beatRecord = Global::updateHighScore(Global::selectedCharacter, finalScore);
+      bgm.stop();
+      Game::getInstance().switchScene(std::make_unique<EndScene>(true, finalScore, beatRecord));
+      return;
+    }
+
     // =========================================================================
-    // 2. COLISION / ATAQUE ENEMIGO -> JUGADOR
-    //    Se omite por completo si el jugador esta rodando (Dodge Roll i-frames).
+    // 2. COLISION / ATAQUE ENEMIGO -> JUGADOR (omitida en Dodge Roll i-frames)
     // =========================================================================
-    if (!player->isRollingNow())
+    if (!player->isDead() && !player->isRollingNow())
     {
       for (Enemy *enemy : enemies)
       {
@@ -870,8 +1220,7 @@ void PlayScene::update(float elapsed)
         const float enemyCenterX = enemyBox.position.x + enemyBox.size.x * 0.5f;
         const float dirX = (playerCenterX >= enemyCenterX) ? 1.0f : -1.0f;
 
-        // 1. Separacion fisica inmediata si las hitboxes corporales se superponen
-        if (bodyIntersection.has_value())
+        if (bodyIntersection.has_value() && !enemy->isTrainCharging())
         {
           const float totalSeparation = bodyIntersection->size.x + 2.0f;
           const float halfSeparation = totalSeparation * 0.5f;
@@ -887,77 +1236,98 @@ void PlayScene::update(float elapsed)
 
           const float remaining = totalSeparation - (playerMoved + enemyMoved);
           if (remaining > 0.0f)
-          {
             player->displace(dirX * remaining);
-          }
         }
 
-        // 2. Aplica dano solo si el enemigo no fue parreado recientemente y puede danar
         const bool immuneFromParry = isParryImmune(enemy);
         const bool tookDamage = !immuneFromParry && enemy->canDealDamage() && player->takeDamage(1);
         if (tookDamage)
         {
-          triggerScreenShake(4.5f, 0.12f);
+          triggerScreenShake(enemy->isTrainCharging() ? 6.5f : 4.5f, 0.14f);
           if (player->isDead())
           {
-            Global::updateHighScore(static_cast<int>(score));
+            Global::updateHighScore(Global::selectedCharacter, static_cast<int>(std::round(score)));
             break;
           }
         }
 
-        // 3. Knockback mutuo y orientacion automatica hacia el enemigo (salvo si fue parreado)
         if (!player->isDead() && !immuneFromParry && (bodyIntersection.has_value() || tookDamage))
         {
-          player->applyKnockback(dirX, 260.0f, -140.0f, true);
+          player->applyKnockback(dirX, enemy->isTrainCharging() ? 310.0f : 260.0f, -140.0f, true);
           enemy->applyRepulsion(-dirX, 130.0f);
         }
         break;
       }
     }
-
-    // Aparicion del jefe del pantano al alcanzar cada multiplo de 120 puntos
-    if (activeBoss == nullptr &&
-        bossCooldownTimer <= 0.0f &&
-        static_cast<int>(score) >= nextBossThreshold)
-    {
-      spawnEnemy(EnemyType::BattleTurtle);
-      while (nextBossThreshold <= static_cast<int>(score))
-        nextBossThreshold += 120;
-    }
-
-    // Refuerzos periodicos si baja la poblacion de enemigos en el recorrido
-    const int maxRegular = (activeBoss != nullptr) ? 5 : 9;
-    const int regularCount = countRegularEnemies();
-    enemySpawnTimer += elapsed;
-
-    if (regularCount < 3 && activeBoss == nullptr && enemySpawnTimer < enemySpawnInterval - 2.5f)
-    {
-      enemySpawnTimer = enemySpawnInterval - 2.5f;
-    }
-
-    if (enemySpawnTimer >= enemySpawnInterval)
-    {
-      enemySpawnTimer -= enemySpawnInterval;
-      if (regularCount < maxRegular)
-      {
-        speedScale = std::min(1.50f, speedScale + 0.025f);
-        spawnEnemy(pickNextRegularEnemyType());
-      }
-    }
-
-    // Puntaje por supervivencia
-    score += elapsed;
   }
 
   std::stringstream tmp;
-  tmp << "PUNTAJE: " << static_cast<int>(score);
+  tmp << "PUNTAJE: " << static_cast<int>(std::round(score));
   if (scoreText)
     scoreText->setString(tmp.str());
 }
 
+void PlayScene::drawBossGate(sf::RenderWindow &window) const
+{
+  const float pulse = 0.5f + 0.5f * std::sin(bossGateAnimTime * 5.0f);
+  if (bossRoomLocked)
+  {
+    // Barrera luminosa sellando el acceso izquierdo de la sala del jefe (x = 1728)
+    sf::RectangleShape wallOuter({8.0f, groundTopY});
+    wallOuter.setPosition({bossRoomStartX, 0.0f});
+    wallOuter.setFillColor(sf::Color(28, 18, 30, 225));
+    window.draw(wallOuter);
+
+    const std::uint8_t glowAlpha = static_cast<std::uint8_t>(140.0f + 85.0f * pulse);
+    sf::RectangleShape wallCore({4.0f, groundTopY});
+    wallCore.setPosition({bossRoomStartX + 2.0f, 0.0f});
+    wallCore.setFillColor(sf::Color(155, 225, 95, glowAlpha));
+    window.draw(wallCore);
+  }
+  else
+  {
+    // Niebla sutil estilo Souls marcando el umbral de la sala del jefe
+    const std::uint8_t fogAlpha = static_cast<std::uint8_t>(45.0f + 35.0f * pulse);
+    sf::RectangleShape fog({6.0f, groundTopY});
+    fog.setPosition({bossRoomStartX + 2.0f, 0.0f});
+    fog.setFillColor(sf::Color(175, 225, 135, fogAlpha));
+    window.draw(fog);
+  }
+}
+
+void PlayScene::drawEliteHealthBar(sf::RenderWindow &window, const Enemy &enemy) const
+{
+  if (!enemy.isElite() || enemy.isDying() || enemy.getHP() >= enemy.getMaxHP())
+    return;
+
+  const sf::FloatRect hb = enemy.getHitbox();
+  constexpr float barW = 54.0f;
+  constexpr float barH = 6.0f;
+  const float barX = std::floor(hb.position.x + (hb.size.x - barW) * 0.5f);
+  const float barY = std::floor(hb.position.y - 12.0f);
+
+  sf::RectangleShape frame({barW + 2.0f, barH + 2.0f});
+  frame.setPosition({barX - 1.0f, barY - 1.0f});
+  frame.setFillColor(sf::Color(18, 14, 20, 235));
+  window.draw(frame);
+
+  sf::RectangleShape bg({barW, barH});
+  bg.setPosition({barX, barY});
+  bg.setFillColor(sf::Color(46, 32, 36, 220));
+  window.draw(bg);
+
+  const float ratio = std::clamp(
+      static_cast<float>(enemy.getHP()) / static_cast<float>(std::max(1, enemy.getMaxHP())),
+      0.0f,
+      1.0f);
+  sf::RectangleShape fill({std::floor(barW * ratio), barH});
+  fill.setPosition({barX, barY});
+  fill.setFillColor(sf::Color(225, 165, 45));
+  window.draw(fill);
+}
+
 void PlayScene::drawHeart(sf::RenderWindow &window, const sf::Vector2f &pos, bool filled) const
 {
-  // Corazon pixel art nitido 9x8 (interior 7x6 + borde oscuro de 1 px + brillo blanco de 1 px)
   static constexpr std::array<const char *, 8> pattern = {
       ".OO...OO.",
       "OHRO.ORRO",
@@ -968,7 +1338,7 @@ void PlayScene::drawHeart(sf::RenderWindow &window, const sf::Vector2f &pos, boo
       "...OSO...",
       "....O...."};
 
-  constexpr float pixelSize = 2.0f; // escala entera 2x -> 18x16 px
+  constexpr float pixelSize = 2.0f;
   const float originX = std::floor(pos.x);
   const float originY = std::floor(pos.y);
 
@@ -1021,7 +1391,6 @@ void PlayScene::drawStaminaBar(sf::RenderWindow &window) const
   const float barX = std::floor(windowWidth - 12.0f - barWidth);
   constexpr float barY = 30.0f;
 
-  // Marco pixel art oscuro (multiplo entero 2 px)
   sf::RectangleShape frame({barWidth + border * 2.0f, barHeight + border * 2.0f});
   frame.setPosition({barX - border, barY - border});
   frame.setFillColor(sf::Color(22, 14, 22, 240));
@@ -1033,7 +1402,7 @@ void PlayScene::drawStaminaBar(sf::RenderWindow &window) const
   window.draw(bg);
 
   const float ratio = std::clamp(player->getStamina() / std::max(1.0f, player->getMaxStamina()), 0.0f, 1.0f);
-  const float fillWidth = std::floor(barWidth * ratio * 0.5f) * 2.0f; // cuantizado a 2 px nitidos
+  const float fillWidth = std::floor(barWidth * ratio * 0.5f) * 2.0f;
   if (fillWidth > 0.0f)
   {
     const bool lowStamina = (player->getStamina() < 20.0f);
@@ -1060,49 +1429,93 @@ void PlayScene::drawStaminaBar(sf::RenderWindow &window) const
 
 void PlayScene::drawBossHud(sf::RenderWindow &window) const
 {
+  // Barra de vida larga estilo Souls en la parte INFERIOR de la pantalla para CENTIPEDE
   if (activeBoss == nullptr || activeBoss->isDying())
     return;
 
-  constexpr float barWidth = 200.0f;
-  constexpr float barHeight = 10.0f;
-  const float barX = (windowWidth - barWidth) * 0.5f;
-  constexpr float barY = 22.0f;
+  constexpr float barWidth = 420.0f;
+  constexpr float barHeight = 12.0f;
+  const float barX = std::floor((windowWidth - barWidth) * 0.5f);
+  constexpr float barY = 300.0f;
+
+  // Doble marco pixel art oscuro + dorado
+  sf::RectangleShape outerDark({barWidth + 8.0f, barHeight + 8.0f});
+  outerDark.setPosition({barX - 4.0f, barY - 4.0f});
+  outerDark.setFillColor(sf::Color(12, 10, 14, 245));
+  window.draw(outerDark);
+
+  sf::RectangleShape goldBorder({barWidth + 4.0f, barHeight + 4.0f});
+  goldBorder.setPosition({barX - 2.0f, barY - 2.0f});
+  goldBorder.setFillColor(sf::Color(195, 168, 76));
+  window.draw(goldBorder);
 
   sf::RectangleShape barBg({barWidth, barHeight});
   barBg.setPosition({barX, barY});
-  barBg.setFillColor(sf::Color(25, 18, 22, 220));
-  barBg.setOutlineThickness(1.5f);
-  barBg.setOutlineColor(sf::Color(235, 195, 70));
+  barBg.setFillColor(sf::Color(28, 18, 22, 242));
+  window.draw(barBg);
 
   const float hpRatio = std::clamp(
       static_cast<float>(activeBoss->getHP()) / static_cast<float>(std::max(1, activeBoss->getMaxHP())),
       0.0f,
       1.0f);
 
-  sf::RectangleShape barFill({barWidth * hpRatio, barHeight});
-  barFill.setPosition({barX, barY});
-  barFill.setFillColor(sf::Color(210, 35, 50));
-
-  window.draw(barBg);
-  window.draw(barFill);
-
-  if (bossNameText)
+  // Barra de dano retardado (estela amarilla estilo Souls)
+  const float trailWidth = std::floor(barWidth * std::max(hpRatio, bossDisplayedHpRatio));
+  if (trailWidth > 0.0f)
   {
-    sf::Text label = *bossNameText;
-    label.setString(activeBoss->getDisplayName());
-    label.setPosition({std::floor((windowWidth - label.getLocalBounds().size.x) * 0.5f), 2.0f});
-    window.draw(label);
+    sf::RectangleShape trail({trailWidth, barHeight});
+    trail.setPosition({barX, barY});
+    trail.setFillColor(sf::Color(235, 195, 85, 220));
+    window.draw(trail);
+  }
+
+  // Relleno carmesi con bisel superior e inferior
+  const float fillWidth = std::floor(barWidth * hpRatio);
+  if (fillWidth > 0.0f)
+  {
+    sf::RectangleShape fill({fillWidth, barHeight});
+    fill.setPosition({barX, barY});
+    fill.setFillColor(sf::Color(186, 26, 40));
+    window.draw(fill);
+
+    sf::RectangleShape hi({fillWidth, 2.0f});
+    hi.setPosition({barX, barY});
+    hi.setFillColor(sf::Color(238, 72, 82));
+    window.draw(hi);
+
+    sf::RectangleShape lo({fillWidth, 2.0f});
+    lo.setPosition({barX, barY + barHeight - 2.0f});
+    lo.setFillColor(sf::Color(115, 14, 24));
+    window.draw(lo);
+  }
+
+  if (pixelFontRef != nullptr)
+  {
+    sf::Text nameTxt(*pixelFontRef, activeBoss->getDisplayName(), 18);
+    nameTxt.setFillColor(sf::Color(250, 232, 165));
+    nameTxt.setOutlineColor(sf::Color::Black);
+    nameTxt.setOutlineThickness(1.5f);
+    nameTxt.setPosition({barX, barY - 24.0f});
+    window.draw(nameTxt);
+
+    const std::string hpLabel =
+        std::to_string(activeBoss->getHP()) + " / " + std::to_string(activeBoss->getMaxHP());
+    sf::Text hpTxt(*pixelFontRef, hpLabel, 15);
+    hpTxt.setFillColor(sf::Color(235, 222, 195));
+    hpTxt.setOutlineColor(sf::Color::Black);
+    hpTxt.setOutlineThickness(1.5f);
+    const sf::FloatRect hb = hpTxt.getLocalBounds();
+    hpTxt.setPosition({std::floor(barX + barWidth - hb.size.x - hb.position.x), barY - 21.0f});
+    window.draw(hpTxt);
   }
 }
 
 void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
 {
-  // Velo oscuro semitransparente sobre toda la ventana (576x324)
   sf::RectangleShape veil({windowWidth, windowHeight});
   veil.setFillColor(sf::Color(10, 14, 12, 185));
   window.draw(veil);
 
-  // Panel centrado estilo pixel art con borde doble (coordenadas enteras)
   constexpr float panelX = 76.0f;
   constexpr float panelY = 30.0f;
   constexpr float panelW = 424.0f;
@@ -1128,7 +1541,6 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
   panelBg.setFillColor(sf::Color(20, 30, 24, 244));
   window.draw(panelBg);
 
-  // Remaches pixel art en las 4 esquinas interiores
   constexpr std::array<sf::Vector2f, 4> corners = {
       sf::Vector2f{panelX + 6.0f, panelY + 6.0f},
       sf::Vector2f{panelX + panelW - 10.0f, panelY + 6.0f},
@@ -1145,7 +1557,6 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
   if (pixelFontRef == nullptr)
     return;
 
-  // Titulo "PAUSA" en pixelated.ttf
   sf::Text title(*pixelFontRef, "PAUSA", 34);
   title.setFillColor(sf::Color(255, 225, 70));
   title.setOutlineColor(sf::Color::Black);
@@ -1156,13 +1567,11 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
       panelY + 8.0f});
   window.draw(title);
 
-  // Divisor horizontal pixel art bajo el titulo
   sf::RectangleShape divider({panelW - 40.0f, 2.0f});
   divider.setPosition({panelX + 20.0f, panelY + 50.0f});
   divider.setFillColor(sf::Color(110, 140, 75, 210));
   window.draw(divider);
 
-  // Etiquetas de las 4 opciones
   const int volPercent = static_cast<int>(std::lround(Global::masterVolume));
   const bool muted = Global::isMuted || volPercent <= 0;
   const std::string volumeLabel = Global::isMuted
@@ -1198,20 +1607,15 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
     opt.setOutlineColor(sf::Color::Black);
     opt.setOutlineThickness(1.0f);
     if (selected)
-    {
       opt.setFillColor((i == 1 && Global::isMuted) ? sf::Color(255, 140, 110) : sf::Color(255, 230, 80));
-    }
     else
-    {
       opt.setFillColor((i == 1 && Global::isMuted) ? sf::Color(190, 110, 105) : sf::Color(210, 224, 210));
-    }
     const sf::FloatRect ob = opt.getLocalBounds();
     opt.setPosition({
         panelX + 24.0f,
         std::floor(rowY + (24.0f - ob.size.y) * 0.5f - ob.position.y - 1.0f)});
     window.draw(opt);
 
-    // Barra visual pixel art de volumen (10 segmentos) junto a la opcion de audio
     if (i == 1)
     {
       constexpr int segments = 10;
@@ -1233,19 +1637,14 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
       {
         seg.setPosition({barX + static_cast<float>(s) * (segW + segGap), barY});
         if (s < filledSegments)
-        {
           seg.setFillColor(selected ? sf::Color(105, 230, 120) : sf::Color(60, 190, 95));
-        }
         else
-        {
           seg.setFillColor(sf::Color(46, 52, 48, 225));
-        }
         window.draw(seg);
       }
     }
   }
 
-  // Pie breve con controles de navegacion del menu de pausa
   sf::Text hint(*pixelFontRef, "ARRIBA/ABAJO: Mover  |  IZQ/DER: Volumen  |  ENTER: Elegir  |  M: Mutear", 14);
   hint.setFillColor(sf::Color(220, 234, 215));
   hint.setOutlineColor(sf::Color::Black);
@@ -1256,7 +1655,7 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
 
 void PlayScene::draw(sf::RenderWindow &window)
 {
-  // Capa 1 (cielo) en la vista por defecto para evitar bordes negros durante el screen shake
+  // Capa 1 (cielo) fija en la vista por defecto para evitar bordes negros durante el screen shake
   window.setView(window.getDefaultView());
   if (!parallaxLayers.empty())
   {
@@ -1264,10 +1663,10 @@ void PlayScene::draw(sf::RenderWindow &window)
     window.draw(parallaxLayers[0].sprite);
   }
 
-  // Vista del mundo con scroll lateral y sacudida de camara (screen shake)
+  // Vista del mundo con scroll lateral / arena bloqueada + screen shake
   window.setView(worldView);
 
-  // 1. Capas parallax 2..5 vinculadas a la posicion X de la camara (ancladas al viewport actual)
+  // 1. Capas parallax 2..5
   const float camLeft = cameraX - windowWidth * 0.5f;
   for (std::size_t i = 1; i < parallaxLayers.size(); ++i)
   {
@@ -1289,13 +1688,15 @@ void PlayScene::draw(sf::RenderWindow &window)
   for (const auto &prop : bgProps)
     window.draw(prop);
 
-  // 3. Suelo continuo (2304 px) y 7 plataformas elevadas
+  // 3. Suelo continuo, plataformas permanentes y plataforma temporal de la sala del jefe
   for (const auto &terrain : terrains)
     terrain.draw(window);
 
-  // 4. Vallas, carteles, arbustos, cajas destructibles y santuario animado
+  // 4. Vallas, carteles, arbustos, barrera de sala de jefe, cajas, santuario y moneda final
   for (const auto &prop : fgProps)
     window.draw(prop);
+
+  drawBossGate(window);
 
   for (const auto &crate : crates)
   {
@@ -1308,10 +1709,26 @@ void PlayScene::draw(sf::RenderWindow &window)
   if (!shrineClaimed && runeSprite)
     window.draw(*runeSprite);
 
-  // 5. Entidades (jugador, enemigos distribuidos y jefe)
+  if (victoryCoinSpawned && victoryCoinSprite)
+    window.draw(*victoryCoinSprite);
+
+  // 5. Entidades (jugador, enemigos, Battle Turtle y jefe Centipede)
   BaseScene::draw(window);
 
-  // 6. Efectos de polvo / destello de Parry y textos flotantes en mundo
+  // Barra compacta de vida para enemigos de elite (Battle Turtle)
+  for (const Enemy *enemy : enemies)
+  {
+    if (enemy != nullptr)
+      drawEliteHealthBar(window, *enemy);
+  }
+
+  // 6. Proyectiles de doble canon, polvo / destellos de Parry y textos flotantes
+  for (const auto &proj : projectiles)
+  {
+    if (proj.active)
+      window.draw(proj.sprite);
+  }
+
   for (const auto &fx : dustEffects)
     window.draw(fx.sprite);
 
@@ -1355,23 +1772,19 @@ void PlayScene::draw(sf::RenderWindow &window)
   {
     const int maxHearts = player->getMaxHP();
     const int currentHP = player->getHP();
-    constexpr float heartWidth = 18.0f;   // 9 * 2 px
-    constexpr float heartSpacing = 22.0f; // 4 px de separacion entera
+    constexpr float heartWidth = 18.0f;
+    constexpr float heartSpacing = 22.0f;
     const float totalWidth = static_cast<float>(maxHearts - 1) * heartSpacing + heartWidth;
     const float startX = windowWidth - 12.0f - totalWidth;
     constexpr float heartY = 10.0f;
 
     for (int i = 0; i < maxHearts; ++i)
-    {
       drawHeart(window, {startX + static_cast<float>(i) * heartSpacing, heartY}, i < currentHP);
-    }
 
     drawStaminaBar(window);
   }
 
-  // 8. Overlay de pausa fijo sobre la vista por defecto cuando el juego esta pausado
+  // 8. Overlay de pausa fijo sobre la vista por defecto
   if (isPaused)
-  {
     drawPauseOverlay(window);
-  }
 }

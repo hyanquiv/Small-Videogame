@@ -20,7 +20,7 @@ public:
 
   static ResourceManager &getInstance();
 
-  const sf::Texture &getTexture(const std::string &path);
+  const sf::Texture &getTexture(const std::string &path, bool smooth = false);
   const sf::Font &getFont(const std::string &path);
 
   void clear();

@@ -58,6 +58,9 @@ Terrain::Terrain(const sf::Vector2f &topLeft,
 
 void Terrain::draw(sf::RenderWindow &window) const
 {
+  if (!active)
+    return;
+
   for (const auto &tile : tiles)
   {
     window.draw(tile);

@@ -1,6 +1,7 @@
 #ifndef PLAYSCENE_H
 #define PLAYSCENE_H
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -57,32 +58,63 @@ class PlayScene : public BaseScene
     float timer = 0.0f;
   };
 
+  struct Projectile
+  {
+    sf::Sprite sprite;
+    sf::Vector2f velocity{0.0f, 0.0f};
+    sf::FloatRect hitbox;
+    bool reflected = false;
+    bool active = true;
+    float lifetime = 3.2f;
+    const Enemy *owner = nullptr;
+  };
+
   // Escenario expandido (2304x324): parallax, props, suelo, plataformas y objetos interactivos
   std::vector<ParallaxLayer> parallaxLayers;
   std::vector<sf::Sprite> bgProps;
   std::vector<Terrain> terrains;
   std::vector<sf::Sprite> fgProps;
   std::vector<DestructibleCrate> crates;
+  std::size_t bossTempPlatformIndex = 0;
+  bool bossTempPlatformWasActive = false;
 
-  // Santuario interactivo al final del recorrido (Chest + Rune animados)
+  // Santuario interactivo antes de la sala del jefe (Chest + Rune animados)
   std::optional<sf::Sprite> chestSprite;
   Animation chestAnim;
   std::optional<sf::Sprite> runeSprite;
   Animation runeAnim;
   sf::FloatRect shrineHitbox;
-  float runeBaseY = 212.0f;
+  float runeBaseX = 1656.0f;
+  float runeBaseY = 204.0f;
   float shrineBobTime = 0.0f;
   bool shrineClaimed = false;
+
+  // Sala del jefe Centipede (1728..2304) y moneda animada de victoria (Coin.png)
+  bool bossRoomLocked = false;
+  bool bossSpawned = false;
+  float bossDisplayedHpRatio = 1.0f;
+  float bossChargeDustTimer = 0.0f;
+  float bossGateAnimTime = 0.0f;
+
+  std::optional<sf::Sprite> victoryCoinSprite;
+  Animation victoryCoinAnim;
+  sf::FloatRect victoryCoinHitbox;
+  float victoryCoinBaseX = 2016.0f;
+  float victoryCoinBaseY = 232.0f;
+  float victoryCoinBobTime = 0.0f;
+  bool victoryCoinSpawned = false;
+  bool victoryTriggered = false;
 
   // Entidades (observadores no propietarios; propiedad en BaseScene)
   Character *player = nullptr;
   std::vector<Enemy *> enemies;
   Enemy *activeBoss = nullptr;
+  std::vector<Projectile> projectiles;
   std::vector<DustEffect> dustEffects;
   std::vector<FloatingText> floatingTexts;
   std::vector<ParryImmunity> parryImmunities;
 
-  // Camara con scroll lateral, screen shake y hit-stop
+  // Camara con scroll lateral, bloqueo en sala del jefe, screen shake y hit-stop
   sf::View worldView;
   float cameraX = 288.0f;
   float shakeTimer = 0.0f;
@@ -94,7 +126,6 @@ class PlayScene : public BaseScene
   const sf::Texture *dustTexture = nullptr;
   const sf::Font *pixelFontRef = nullptr;
   std::optional<sf::Text> scoreText;
-  std::optional<sf::Text> bossNameText;
   std::optional<sf::Text> comboText;
   float comboHudTimer = 0.0f;
   float comboHudDuration = 1.2f;
@@ -111,38 +142,37 @@ class PlayScene : public BaseScene
   bool prevPauseConfirm = false;
   bool prevPauseMute = false;
 
-  // Progresion de oleadas y jefes
-  float speedScale = 1.0f;
-  float enemySpawnTimer = 0.0f;
-  float bossCooldownTimer = 0.0f;
-  int nextBossThreshold = 120;
-  int spawnCounter = 0;
   float score = 0.0f;
 
   static constexpr float windowWidth = 576.0f;
   static constexpr float windowHeight = 324.0f;
-  static constexpr float worldWidth = 2304.0f; // 4 pantallas de ancho
+  static constexpr float worldWidth = 2304.0f;      // 4 pantallas de ancho
+  static constexpr float bossRoomStartX = 1728.0f;  // Inicio de la sala dedicada del jefe (576 px de ancho)
+  static constexpr float bossArenaCenterX = 2016.0f;
   static constexpr float baseViewCenterY = 162.0f;
   static constexpr float groundTopY = 260.0f;
-  static constexpr float enemySpawnInterval = 9.0f;
 
   void buildEnvironment();
   void populateLevelEnemies();
-  void spawnEnemy(EnemyType type, std::optional<sf::Vector2f> fixedSpawnPos = std::nullopt);
-  EnemyType pickNextRegularEnemyType();
-  int countRegularEnemies() const;
+  Enemy *spawnEnemy(EnemyType type, const sf::Vector2f &fixedSpawnPos);
+  void enterBossRoom();
+  void spawnVictoryCoin(float worldX);
+  void spawnProjectile(const ProjectileSpawnRequest &req);
   void spawnDustEffect(const sf::Vector2f &centerPos,
                        float scale = 1.6f,
                        const sf::Color &tint = sf::Color::White);
   void spawnFloatingText(const std::string &msg,
                          const sf::Vector2f &worldPos,
                          const sf::Color &color,
-                         unsigned int fontSize = 14,
+                         unsigned int fontSize = 16,
                          float duration = 0.85f);
   void grantParryImmunity(const Enemy *enemy, float duration);
   bool isParryImmune(const Enemy *enemy) const;
   void triggerScreenShake(float intensity, float duration);
   void updateCamera(float elapsed);
+  void updateProjectiles(float elapsed,
+                         const sf::FloatRect &playerBox,
+                         const std::optional<sf::FloatRect> &attackBox);
   void showComboBanner(const std::string &label,
                        const sf::Color &color,
                        unsigned int fontSize,
@@ -150,6 +180,8 @@ class PlayScene : public BaseScene
   void enterPause();
   void resumeFromPause();
   void updatePauseMenu();
+  void drawBossGate(sf::RenderWindow &window) const;
+  void drawEliteHealthBar(sf::RenderWindow &window, const Enemy &enemy) const;
   void drawHeart(sf::RenderWindow &window, const sf::Vector2f &pos, bool filled) const;
   void drawStaminaBar(sf::RenderWindow &window) const;
   void drawBossHud(sf::RenderWindow &window) const;

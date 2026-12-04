@@ -6,8 +6,10 @@
 #include "../headers/include/ResourceManager.h"
 #include "../headers/include/SoundManager.h"
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <memory>
+#include <string>
 #include <SFML/Window/Keyboard.hpp>
 
 CharacterSelectScene::CharacterSelectScene()
@@ -21,26 +23,15 @@ CharacterSelectScene::CharacterSelectScene()
   dimOverlay.setSize({windowWidth, 324.0f});
   dimOverlay.setFillColor(sf::Color(0, 0, 0, 128));
 
-  const sf::Font &pixelFont = rm.getFont("./assets/font/pixelated.ttf");
+  pixelFontRef = &rm.getFont("./assets/font/pixelated.ttf");
+  const sf::Font &pixelFont = *pixelFontRef;
 
   // Titulo principal unificado en pixelated.ttf
   titleText.emplace(pixelFont, "ELIGE TU PERSONAJE", 28);
   titleText->setFillColor(sf::Color(255, 225, 65));
   titleText->setOutlineColor(sf::Color::Black);
   titleText->setOutlineThickness(1.5f);
-  titleText->setPosition({(windowWidth - titleText->getLocalBounds().size.x) * 0.5f, 10.0f});
-
-  // Indicador visual de regreso con ESC (back-sel.png)
-  const sf::Texture &backTex = rm.getTexture("./assets/menu-tiles/back-sel.png");
-  backButtonSprite.emplace(backTex);
-  backButtonSprite->setScale({0.42f, 0.42f});
-  backButtonSprite->setPosition({10.0f, 8.0f});
-
-  backKeyText.emplace(pixelFont, "ESC", 14);
-  backKeyText->setFillColor(sf::Color(235, 240, 225));
-  backKeyText->setOutlineColor(sf::Color::Black);
-  backKeyText->setOutlineThickness(1.0f);
-  backKeyText->setPosition({28.0f, 38.0f});
+  titleText->setPosition({std::floor((windowWidth - titleText->getLocalBounds().size.x) * 0.5f + 22.0f), 10.0f});
 
   // Tarjetas lado a lado de los 3 personajes
   const auto &allTypes = getAllCharacterTypes();
@@ -68,7 +59,6 @@ CharacterSelectScene::CharacterSelectScene()
     slot.anim.setAnim(slot.idleTexture, slot.config->idleFrames, 0.12f);
     slot.anim.updateAnim(0.0f, true);
     slot.sprite->setTextureRect(slot.anim.uvRect);
-    // Centra horizontalmente el torso (x ~ 15 en frame 48x48) y alinea los pies en y = 47
     slot.sprite->setOrigin({15.0f, 47.0f});
     slot.sprite->setPosition({cardXs[i] + cardWidth * 0.5f, cardTop + 94.0f});
 
@@ -76,7 +66,7 @@ CharacterSelectScene::CharacterSelectScene()
     slot.nameLabel->setOutlineColor(sf::Color::Black);
     slot.nameLabel->setOutlineThickness(1.0f);
     slot.nameLabel->setPosition(
-        {cardXs[i] + (cardWidth - slot.nameLabel->getLocalBounds().size.x) * 0.5f, cardTop + 95.0f});
+        {std::floor(cardXs[i] + (cardWidth - slot.nameLabel->getLocalBounds().size.x) * 0.5f), cardTop + 95.0f});
   }
 
   // Panel inferior de estadisticas
@@ -86,21 +76,27 @@ CharacterSelectScene::CharacterSelectScene()
   statsPanel.setOutlineThickness(2.0f);
   statsPanel.setOutlineColor(sf::Color(160, 195, 95));
 
-  selectedNameText.emplace(pixelFont, "", 24);
+  selectedNameText.emplace(pixelFont, "", 22);
   selectedNameText->setFillColor(sf::Color(255, 225, 65));
   selectedNameText->setOutlineColor(sf::Color::Black);
   selectedNameText->setOutlineThickness(1.0f);
-  selectedNameText->setPosition({44.0f, 191.0f});
+  selectedNameText->setPosition({42.0f, 189.0f});
 
-  selectedRoleText.emplace(pixelFont, "", 17);
+  selectedRoleText.emplace(pixelFont, "", 16);
   selectedRoleText->setFillColor(sf::Color(235, 245, 230));
   selectedRoleText->setOutlineColor(sf::Color::Black);
   selectedRoleText->setOutlineThickness(1.0f);
-  selectedRoleText->setPosition({44.0f, 227.0f});
+  selectedRoleText->setPosition({42.0f, 218.0f});
 
-  selectedTraitText.emplace(pixelFont, "", 15);
+  selectedTraitText.emplace(pixelFont, "", 14);
   selectedTraitText->setFillColor(sf::Color(185, 215, 175));
-  selectedTraitText->setPosition({44.0f, 256.0f});
+  selectedTraitText->setPosition({42.0f, 243.0f});
+
+  selectedRecordText.emplace(pixelFont, "", 15);
+  selectedRecordText->setFillColor(sf::Color(145, 245, 155));
+  selectedRecordText->setOutlineColor(sf::Color::Black);
+  selectedRecordText->setOutlineThickness(1.0f);
+  selectedRecordText->setPosition({42.0f, 266.0f});
 
   lifeLabelText.emplace(pixelFont, "VIDA", 16);
   lifeLabelText->setFillColor(sf::Color::White);
@@ -118,11 +114,10 @@ CharacterSelectScene::CharacterSelectScene()
   controlsHintText->setFillColor(sf::Color(225, 235, 220));
   controlsHintText->setOutlineColor(sf::Color::Black);
   controlsHintText->setOutlineThickness(1.0f);
-  controlsHintText->setPosition({(windowWidth - controlsHintText->getLocalBounds().size.x) * 0.5f, 299.0f});
+  controlsHintText->setPosition({std::floor((windowWidth - controlsHintText->getLocalBounds().size.x) * 0.5f), 299.0f});
 
   applySelectionStyles(true);
 
-  // Musica continua del menu
   if (!bgm.openFromFile("./assets/music/MenuBGM.wav"))
   {
     std::cerr << "ERROR: no se pudo abrir ./assets/music/MenuBGM.wav" << std::endl;
@@ -134,7 +129,6 @@ CharacterSelectScene::CharacterSelectScene()
     bgm.play();
   }
 
-  // Inicializa flanco previo para no arrastrar pulsaciones desde MenuScene
   prevLeft = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left) ||
              sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A);
   prevRight = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right) ||
@@ -199,18 +193,24 @@ void CharacterSelectScene::applySelectionStyles(bool triggerAttackOnSelected)
     }
   }
 
-  const CharacterConfig &cfg = *slots[static_cast<std::size_t>(selectedIndex)].config;
+  const CharacterSlot &sel = slots[static_cast<std::size_t>(selectedIndex)];
+  const CharacterConfig &cfg = *sel.config;
   if (selectedNameText)
     selectedNameText->setString(cfg.name);
   if (selectedRoleText)
     selectedRoleText->setString(cfg.role);
   if (selectedTraitText)
     selectedTraitText->setString(cfg.traitSummary);
+  if (selectedRecordText)
+  {
+    const int best = Global::getHighScore(sel.type);
+    selectedRecordText->setString(
+        best > 0 ? ("RECORD: " + std::to_string(best) + " PTS") : "RECORD: ---");
+  }
 }
 
 void CharacterSelectScene::update(float elapsed)
 {
-  // Actualiza animaciones en vivo de los 3 personajes
   for (auto &slot : slots)
   {
     if (slot.previewingAttack)
@@ -276,6 +276,42 @@ void CharacterSelectScene::update(float elapsed)
   }
 }
 
+void CharacterSelectScene::drawBackBadge(sf::RenderWindow &window) const
+{
+  constexpr float x = 14.0f;
+  constexpr float y = 14.0f;
+  constexpr float w = 104.0f;
+  constexpr float h = 24.0f;
+
+  sf::RectangleShape outer({w + 4.0f, h + 4.0f});
+  outer.setPosition({x - 2.0f, y - 2.0f});
+  outer.setFillColor(sf::Color(12, 10, 14, 245));
+  window.draw(outer);
+
+  sf::RectangleShape border({w, h});
+  border.setPosition({x, y});
+  border.setFillColor(sf::Color(140, 174, 82));
+  window.draw(border);
+
+  sf::RectangleShape bg({w - 4.0f, h - 4.0f});
+  bg.setPosition({x + 2.0f, y + 2.0f});
+  bg.setFillColor(sf::Color(24, 40, 30, 240));
+  window.draw(bg);
+
+  if (pixelFontRef != nullptr)
+  {
+    sf::Text txt(*pixelFontRef, "< ESC VOLVER", 14);
+    txt.setFillColor(sf::Color(245, 232, 115));
+    txt.setOutlineColor(sf::Color::Black);
+    txt.setOutlineThickness(1.0f);
+    const sf::FloatRect tb = txt.getLocalBounds();
+    txt.setPosition({
+        std::floor(x + (w - tb.size.x) * 0.5f - tb.position.x),
+        std::floor(y + (h - tb.size.y) * 0.5f - tb.position.y - 1.0f)});
+    window.draw(txt);
+  }
+}
+
 void CharacterSelectScene::drawStatBar(sf::RenderWindow &window,
                                        const sf::Vector2f &pos,
                                        int rating,
@@ -307,10 +343,7 @@ void CharacterSelectScene::draw(sf::RenderWindow &w)
 
   BaseScene::draw(w);
 
-  if (backButtonSprite)
-    w.draw(*backButtonSprite);
-  if (backKeyText)
-    w.draw(*backKeyText);
+  drawBackBadge(w);
   if (titleText)
     w.draw(*titleText);
 
@@ -330,6 +363,8 @@ void CharacterSelectScene::draw(sf::RenderWindow &w)
     w.draw(*selectedRoleText);
   if (selectedTraitText)
     w.draw(*selectedTraitText);
+  if (selectedRecordText)
+    w.draw(*selectedRecordText);
   if (lifeLabelText)
     w.draw(*lifeLabelText);
   if (speedLabelText)

@@ -239,7 +239,7 @@ void Character::displace(float dx)
     return;
 
   sf::Vector2f pos = spChar->getPosition();
-  pos.x = std::clamp(pos.x + dx, 0.0f, getMaxX());
+  pos.x = std::clamp(pos.x + dx, getMinX(), getMaxX());
   spChar->setPosition(pos);
 
   const sf::FloatRect hitbox = getHitbox();
@@ -520,10 +520,11 @@ void Character::update(float elapsed)
   else if (attackLungeVelocityX < 0.0f)
     attackLungeVelocityX = std::min(0.0f, attackLungeVelocityX + attackLungeFriction * elapsed);
 
+  const float minX = getMinX();
   const float maxX = getMaxX();
-  if (charPos.x < 0.0f)
+  if (charPos.x < minX)
   {
-    charPos.x = 0.0f;
+    charPos.x = minX;
     knockbackVelocity.x = 0.0f;
     attackLungeVelocityX = 0.0f;
   }
@@ -553,6 +554,8 @@ void Character::update(float elapsed)
 
     for (const Terrain &terrain : *terrains)
     {
+      if (!terrain.isActive())
+        continue;
       if (terrain.isOneWay() && dropThrough)
         continue;
 

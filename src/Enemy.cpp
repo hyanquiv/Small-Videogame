@@ -8,10 +8,12 @@
 struct EnemySpec
 {
   const char *displayName;
+  const char *idlePath;
   const char *walkPath;
   const char *attackPath;
   const char *hurtPath;
   const char *deathPath;
+  int idleFrames;
   int walkFrames;
   int attackFrames;
   int hurtFrames;
@@ -25,7 +27,8 @@ struct EnemySpec
   int maxHP;
   int scoreValue;
   float moveSpeed;
-  float aggroRange;
+  float aggroRangeX;
+  float aggroRangeY;
   float attackRange;
   float telegraphDuration;
   float attackCooldown;
@@ -43,67 +46,89 @@ struct EnemySpec
 
 namespace
 {
+constexpr float kInvSqrt2 = 0.70710678f;
+
 const EnemySpec &getSpecForType(EnemyType type)
 {
   static const EnemySpec vultureSpec{
       "VULTURE",
+      "./assets/desert-enemys/4 Vulture/Vulture_idle.png",
       "./assets/desert-enemys/4 Vulture/Vulture_walk.png",
       "./assets/desert-enemys/4 Vulture/Vulture_attack.png",
       "./assets/desert-enemys/4 Vulture/Vulture_hurt.png",
       "./assets/desert-enemys/4 Vulture/Vulture_death.png",
-      4, 4, 2, 4, 2, 3,
+      4, 4, 4, 2, 4, 2, 3,
       true, false, false, 1.0f,
-      1, 15, 130.0f, 340.0f, 68.0f, 0.24f, 1.55f,
+      1, 15, 122.0f, 260.0f, 165.0f, 82.0f, 0.28f, 1.55f,
       12.0f, 21.0f, 32.0f, 22.0f, 43.0f,
       4.0f, 18.0f, 26.0f, 26.0f};
 
   static const EnemySpec hyenaSpec{
       "HYENA",
+      "./assets/desert-enemys/2 Hyena/Hyena_idle.png",
       "./assets/desert-enemys/2 Hyena/Hyena_walk.png",
       "./assets/desert-enemys/2 Hyena/Hyena_attack.png",
       "./assets/desert-enemys/2 Hyena/Hyena_hurt.png",
       "./assets/desert-enemys/2 Hyena/Hyena_death.png",
-      6, 6, 2, 6, 3, 4,
+      4, 6, 6, 2, 6, 3, 4,
       false, false, false, 1.0f,
-      1, 20, 128.0f, 360.0f, 52.0f, 0.26f, 1.25f,
+      1, 20, 126.0f, 260.0f, 120.0f, 54.0f, 0.28f, 1.25f,
       8.0f, 22.0f, 34.0f, 25.0f, 47.0f,
       0.0f, 18.0f, 24.0f, 26.0f};
 
   static const EnemySpec scorpioSpec{
       "SCORPIO",
+      "./assets/desert-enemys/3 Scorpio/Scorpio_idle.png",
       "./assets/desert-enemys/3 Scorpio/Scorpio_walk.png",
       "./assets/desert-enemys/3 Scorpio/Scorpio_attack.png",
       "./assets/desert-enemys/3 Scorpio/Scorpio_hurt.png",
       "./assets/desert-enemys/3 Scorpio/Scorpio_death.png",
-      4, 4, 2, 4, 2, 3,
+      4, 4, 4, 2, 4, 2, 3,
       false, false, false, 1.0f,
-      2, 25, 76.0f, 320.0f, 48.0f, 0.30f, 1.40f,
+      2, 25, 76.0f, 250.0f, 120.0f, 48.0f, 0.32f, 1.40f,
       14.0f, 26.0f, 30.0f, 21.0f, 47.0f,
       2.0f, 20.0f, 24.0f, 24.0f};
 
   static const EnemySpec mummySpec{
       "MUMMY",
+      "./assets/desert-enemys/5 Mummy/Mummy_idle.png",
       "./assets/desert-enemys/5 Mummy/Mummy_walk.png",
       "./assets/desert-enemys/5 Mummy/Mummy_attack.png",
       "./assets/desert-enemys/5 Mummy/Mummy_hurt.png",
       "./assets/desert-enemys/5 Mummy/Mummy_death.png",
-      6, 6, 2, 6, 3, 4,
+      4, 6, 6, 2, 6, 3, 4,
       false, false, false, 1.0f,
-      3, 35, 86.0f, 380.0f, 58.0f, 0.32f, 1.45f,
+      3, 35, 84.0f, 260.0f, 120.0f, 58.0f, 0.34f, 1.45f,
       24.0f, 15.0f, 18.0f, 32.0f, 47.0f,
       0.0f, 10.0f, 28.0f, 34.0f};
 
+  // Sub-jefe de elite con doble canon (attack4 horizontal + attack3 diagonal 45 grados)
   static const EnemySpec battleTurtleSpec{
       "BATTLE TURTLE",
+      "./assets/swamp-bosses/2 Battle turtle/Battle_turtle_idle.png",
       "./assets/swamp-bosses/2 Battle turtle/Battle_turtle_walk.png",
-      "./assets/swamp-bosses/2 Battle turtle/Battle_turtle_attack2.png",
+      "./assets/swamp-bosses/2 Battle turtle/Battle_turtle_attack4.png",
       "./assets/swamp-bosses/2 Battle turtle/Battle_turtle_hurt.png",
       "./assets/swamp-bosses/2 Battle turtle/Battle_turtle_death.png",
-      4, 4, 2, 4, 2, 3,
-      false, true, false, 1.15f,
-      8, 100, 62.0f, 2400.0f, 95.0f, 0.38f, 2.0f,
+      4, 4, 4, 2, 4, 1, 2,
+      false, false, false, 1.15f,
+      10, 100, 56.0f, 320.0f, 190.0f, 290.0f, 0.45f, 1.95f,
       16.0f, 34.0f, 50.0f, 37.0f, 71.0f,
-      0.0f, 28.0f, 32.0f, 40.0f};
+      0.0f, 30.0f, 28.0f, 36.0f};
+
+  // Jefe final en sala dedicada (nunca usa Centipede_attack1.png)
+  static const EnemySpec centipedeSpec{
+      "CENTIPEDE",
+      "./assets/swamp-bosses/1 Centipede/Centipede_idle.png",
+      "./assets/swamp-bosses/1 Centipede/Centipede_walk.png",
+      "./assets/swamp-bosses/1 Centipede/Centipede_attack2.png",
+      "./assets/swamp-bosses/1 Centipede/Centipede_hurt.png",
+      "./assets/swamp-bosses/1 Centipede/Centipede_death.png",
+      4, 4, 6, 2, 4, 3, 4,
+      false, true, false, 1.35f,
+      24, 250, 58.0f, 900.0f, 400.0f, 118.0f, 0.62f, 1.25f,
+      24.0f, 37.0f, 45.0f, 34.0f, 71.0f,
+      4.0f, 34.0f, 38.0f, 36.0f};
 
   switch (type)
   {
@@ -115,6 +140,8 @@ const EnemySpec &getSpecForType(EnemyType type)
       return mummySpec;
     case EnemyType::BattleTurtle:
       return battleTurtleSpec;
+    case EnemyType::Centipede:
+      return centipedeSpec;
     case EnemyType::Vulture:
     default:
       return vultureSpec;
@@ -137,129 +164,187 @@ Enemy::Enemy(EnemyType enemyType,
     : type(enemyType),
       spec(&getSpecForType(enemyType)),
       terrains(worldTerrains),
-      worldWidth(levelWidth),
-      speedMultiplier(std::clamp(speedScale, 0.85f, 1.65f)),
+      maxWorldX(levelWidth),
+      speedMultiplier(std::clamp(speedScale, 0.85f, 1.50f)),
       hp(spec->maxHP),
       maxHP(spec->maxHP)
 {
   auto &rm = ResourceManager::getInstance();
 
+  idleTexture = &rm.getTexture(spec->idlePath);
   walkTexture = &rm.getTexture(spec->walkPath);
   attackTexture = &rm.getTexture(spec->attackPath);
   hurtTexture = &rm.getTexture(spec->hurtPath);
   deathTexture = &rm.getTexture(spec->deathPath);
 
-  activeTexture = walkTexture;
-  spEnemy.emplace(*walkTexture);
+  if (type == EnemyType::BattleTurtle)
+  {
+    // attackTexture = Battle_turtle_attack4 (horizontal), altAttackTexture = Battle_turtle_attack3 (45 grados arriba)
+    altAttackTexture = &rm.getTexture("./assets/swamp-bosses/2 Battle turtle/Battle_turtle_attack3.png");
+    // Precalienta las texturas de proyectiles en ResourceManager
+    (void)rm.getTexture("./assets/swamp-bosses/2 Battle turtle/Bullet1.png");
+    (void)rm.getTexture("./assets/swamp-bosses/2 Battle turtle/Bullet2.png");
+    (void)rm.getTexture("./assets/swamp-bosses/2 Battle turtle/Bullet3.png");
+    (void)rm.getTexture("./assets/swamp-bosses/2 Battle turtle/Bullet4.png");
+  }
+  else if (type == EnemyType::Centipede)
+  {
+    // Centipede usa attack2 (golpe vertical), attack3 (mordida) y attack4 (carga tipo tren); nunca attack1
+    altAttackTexture = &rm.getTexture("./assets/swamp-bosses/1 Centipede/Centipede_attack3.png");
+    chargeAttackTexture = &rm.getTexture("./assets/swamp-bosses/1 Centipede/Centipede_attack4.png");
+  }
+
+  activeTexture = idleTexture;
+  spEnemy.emplace(*idleTexture);
   spEnemy->setScale({spec->scale, spec->scale});
 
-  enemyAnim.setAnim(walkTexture, spec->walkFrames, 0.1f);
-  enemyAnim.updateAnim(0.0f, faceR, spec->nativeFacesRight);
+  enemyAnim.setAnim(idleTexture, spec->idleFrames, 0.14f);
+  enemyAnim.updateAnim(0.0f, faceR, spec->nativeFacesRight, true);
   spEnemy->setTextureRect(enemyAnim.uvRect);
 
   const float spriteWidth = spEnemy->getGlobalBounds().size.x;
-  const float maxX = std::max(0.0f, worldWidth - spriteWidth);
+  const float maxX = std::max(minWorldX, maxWorldX - spriteWidth);
   const float scaledFeetY = spec->feetOffsetY * spec->scale;
   auto &rng = sharedRng();
 
-  if (fixedSpawnPos.has_value())
+  sf::Vector2f spawn = fixedSpawnPos.value_or(sf::Vector2f{std::clamp(avoidPos.x + 240.0f, minWorldX, maxX), defaultGroundTopY});
+  spawn.x = std::clamp(spawn.x, minWorldX, maxX);
+  if (!spec->isFlying)
   {
-    sf::Vector2f spawn = *fixedSpawnPos;
-    spawn.x = std::clamp(spawn.x, 0.0f, maxX);
-    if (!spec->isFlying)
-    {
-      // Ajusta Y para que los pies queden apoyados en la superficie indicada
-      spawn.y = spawn.y - scaledFeetY;
-    }
-    spEnemy->setPosition(spawn);
-    homeX = spawn.x;
-
-    if (spec->isFlying)
-    {
-      const float baseSpeed = spec->moveSpeed * speedMultiplier;
-      std::uniform_real_distribution<float> speedDist(baseSpeed * 0.8f, baseSpeed * 1.1f);
-      std::uniform_int_distribution<int> signDist(0, 1);
-      velocity.x = speedDist(rng) * (signDist(rng) == 0 ? -1.0f : 1.0f);
-      velocity.y = speedDist(rng) * 0.65f * (signDist(rng) == 0 ? -1.0f : 1.0f);
-      faceR = (velocity.x >= 0.0f);
-    }
-    else
-    {
-      patrolDir = (spawn.x >= avoidPos.x) ? -1.0f : 1.0f;
-      velocity = {patrolDir * spec->moveSpeed * (spec->isBoss ? 1.0f : speedMultiplier), 0.0f};
-      faceR = (patrolDir >= 0.0f);
-    }
+    spawn.y = spawn.y - scaledFeetY;
   }
-  else if (spec->isFlying)
+
+  spEnemy->setPosition(spawn);
+  homeX = spawn.x;
+  homeY = spawn.y;
+
+  patrolDir = (spawn.x >= avoidPos.x) ? -1.0f : 1.0f;
+  lockedAttackDir = patrolDir;
+  faceR = (patrolDir >= 0.0f);
+
+  std::uniform_real_distribution<float> pauseDist(0.6f, 1.5f);
+  idlePauseTimer = pauseDist(rng);
+  patrolWalkTimer = 0.0f;
+
+  if (spec->isFlying)
   {
-    // Spawn local alrededor de la camara/jugador respetando distancia minima
-    const float minZoneX = std::max(0.0f, avoidPos.x - 280.0f);
-    const float maxZoneX = std::min(maxX, avoidPos.x + 280.0f);
-    std::uniform_real_distribution<float> posXDist(minZoneX, std::max(minZoneX + 1.0f, maxZoneX));
-    std::uniform_real_distribution<float> posYDist(18.0f, 155.0f);
-
-    sf::Vector2f spawnPos{std::clamp(avoidPos.x + 220.0f, 0.0f, maxX), 28.0f};
-    const float minDistSq = minSpawnDistance * minSpawnDistance;
-    for (int attempt = 0; attempt < 24; ++attempt)
-    {
-      const sf::Vector2f candidate{posXDist(rng), posYDist(rng)};
-      const float dx = candidate.x - avoidPos.x;
-      const float dy = candidate.y - avoidPos.y;
-      if (dx * dx + dy * dy >= minDistSq)
-      {
-        spawnPos = candidate;
-        break;
-      }
-    }
-    spEnemy->setPosition(spawnPos);
-    homeX = spawnPos.x;
-
-    const float baseSpeed = spec->moveSpeed * speedMultiplier;
-    std::uniform_real_distribution<float> speedDist(baseSpeed * 0.8f, baseSpeed * 1.1f);
-    std::uniform_int_distribution<int> signDist(0, 1);
-
-    velocity.x = speedDist(rng) * (signDist(rng) == 0 ? -1.0f : 1.0f);
-    velocity.y = speedDist(rng) * 0.65f * (signDist(rng) == 0 ? -1.0f : 1.0f);
-    faceR = (velocity.x >= 0.0f);
-  }
-  else if (spec->isBoss)
-  {
-    // Jefe aparece en el borde visible de la zona actual del jugador
-    const bool spawnRight = (avoidPos.x + 240.0f <= maxX);
-    const float spawnX = std::clamp(avoidPos.x + (spawnRight ? 220.0f : -220.0f), 8.0f, maxX - 8.0f);
-    const float spawnY = defaultGroundTopY - scaledFeetY - 24.0f;
-    spEnemy->setPosition({spawnX, spawnY});
-    homeX = spawnX;
-
-    patrolDir = spawnRight ? -1.0f : 1.0f;
-    velocity = {patrolDir * spec->moveSpeed, 0.0f};
-    faceR = (patrolDir >= 0.0f);
+    velocity.x = patrolDir * spec->moveSpeed * 0.65f;
+    velocity.y = 28.0f;
   }
   else
   {
-    // Refuerzo terrestre cercano a la zona actual pero fuera del rango inmediato
-    const bool spawnRight = (avoidPos.x + 230.0f <= maxX);
-    const float spawnX = std::clamp(avoidPos.x + (spawnRight ? 230.0f : -230.0f), 10.0f, maxX - 10.0f);
-    const float spawnY = defaultGroundTopY - scaledFeetY;
-    spEnemy->setPosition({spawnX, spawnY});
-    homeX = spawnX;
-
-    patrolDir = spawnRight ? -1.0f : 1.0f;
-    velocity = {patrolDir * spec->moveSpeed * speedMultiplier, 0.0f};
-    faceR = (patrolDir >= 0.0f);
+    velocity = {0.0f, 0.0f};
   }
 
-  enemyAnim.updateAnim(0.0f, faceR, spec->nativeFacesRight);
+  if (type == EnemyType::Centipede)
+  {
+    isAggroed = true;
+    idlePauseTimer = 0.0f;
+    attackCooldownTimer = 0.95f;
+  }
+
+  enemyAnim.updateAnim(0.0f, faceR, spec->nativeFacesRight, true);
   spEnemy->setTextureRect(enemyAnim.uvRect);
+}
+
+void Enemy::setHorizontalBounds(float minX, float maxX)
+{
+  minWorldX = std::max(0.0f, minX);
+  maxWorldX = std::max(minWorldX + 80.0f, maxX);
 }
 
 void Enemy::setActiveTexture(const sf::Texture *texture)
 {
-  if (activeTexture != texture)
+  if (texture != nullptr && activeTexture != texture)
   {
     activeTexture = texture;
     spEnemy->setTexture(*activeTexture);
   }
+}
+
+sf::Vector2f Enemy::computeWorldPointFromNative(float nativeX, float nativeY) const
+{
+  const sf::FloatRect bounds = spEnemy->getGlobalBounds();
+  const float s = spec->scale;
+  const bool isFlipped = (faceR != spec->nativeFacesRight);
+  const float worldX = !isFlipped
+      ? bounds.position.x + nativeX * s
+      : bounds.position.x + (bounds.size.x - nativeX * s);
+  const float worldY = bounds.position.y + nativeY * s;
+  return {worldX, worldY};
+}
+
+void Enemy::emitTurtleCannonShot(bool diagonal, bool secondaryCannon)
+{
+  constexpr float bulletSpeed = 255.0f;
+  const float dirX = lockedAttackDir;
+
+  ProjectileSpawnRequest req;
+  req.faceRight = (dirX >= 0.0f);
+  req.owner = this;
+
+  if (!diagonal)
+  {
+    // Battle_turtle_attack4: canones horizontales -> Bullet2 (clara, canon frontal) y Bullet1 (opaca, canon trasero)
+    req.texturePath = secondaryCannon
+        ? "./assets/swamp-bosses/2 Battle turtle/Bullet1.png"
+        : "./assets/swamp-bosses/2 Battle turtle/Bullet2.png";
+    req.position = computeWorldPointFromNative(
+        secondaryCannon ? 13.0f : 22.0f,
+        secondaryCannon ? 42.0f : 44.0f);
+    req.velocity = {dirX * bulletSpeed, 0.0f};
+  }
+  else
+  {
+    // Battle_turtle_attack3: canones a 45 grados hacia arriba -> Bullet4 (clara) y Bullet3 (opaca)
+    req.texturePath = secondaryCannon
+        ? "./assets/swamp-bosses/2 Battle turtle/Bullet3.png"
+        : "./assets/swamp-bosses/2 Battle turtle/Bullet4.png";
+    req.position = computeWorldPointFromNative(
+        secondaryCannon ? 21.0f : 28.0f,
+        secondaryCannon ? 33.0f : 31.0f);
+    req.velocity = {dirX * bulletSpeed * kInvSqrt2, -bulletSpeed * kInvSqrt2};
+  }
+
+  pendingProjectiles.push_back(std::move(req));
+}
+
+std::vector<ProjectileSpawnRequest> Enemy::consumePendingProjectiles()
+{
+  std::vector<ProjectileSpawnRequest> out;
+  out.swap(pendingProjectiles);
+  return out;
+}
+
+bool Enemy::wantsTemporaryBossPlatform() const
+{
+  if (type != EnemyType::Centipede || dying)
+    return false;
+
+  return centipedeMode == CentipedeAttackMode::Attack4ChargePrep ||
+         centipedeMode == CentipedeAttackMode::Attack4TrainCharge ||
+         (centipedeWallCrashStun && stunTimer > 0.0f);
+}
+
+bool Enemy::consumeChargeStartEvent()
+{
+  const bool fired = centipedeChargeStartEvent;
+  centipedeChargeStartEvent = false;
+  return fired;
+}
+
+bool Enemy::consumeWallCrashEvent()
+{
+  const bool fired = centipedeWallCrashEvent;
+  centipedeWallCrashEvent = false;
+  return fired;
+}
+
+bool Enemy::isTrainCharging() const
+{
+  return type == EnemyType::Centipede &&
+         !dying &&
+         centipedeMode == CentipedeAttackMode::Attack4TrainCharge;
 }
 
 void Enemy::displace(float dx)
@@ -267,15 +352,15 @@ void Enemy::displace(float dx)
   if (!spEnemy || dx == 0.0f)
     return;
 
-  const float maxX = std::max(0.0f, worldWidth - spEnemy->getGlobalBounds().size.x);
+  const float maxX = std::max(minWorldX, maxWorldX - spEnemy->getGlobalBounds().size.x);
   sf::Vector2f pos = spEnemy->getPosition();
-  pos.x = std::clamp(pos.x + dx, 0.0f, maxX);
+  pos.x = std::clamp(pos.x + dx, minWorldX, maxX);
   spEnemy->setPosition(pos);
 }
 
 void Enemy::applyRepulsion(float pushDirX, float speed)
 {
-  if (dying)
+  if (dying || isTrainCharging())
     return;
 
   const float sign = (pushDirX >= 0.0f) ? 1.0f : -1.0f;
@@ -283,13 +368,20 @@ void Enemy::applyRepulsion(float pushDirX, float speed)
   {
     velocity.x = sign * std::max(std::abs(velocity.x), std::abs(speed));
     velocity.y = -std::max(std::abs(velocity.y) * 0.85f, 80.0f);
-    faceR = (velocity.x >= 0.0f);
+    if (!isAttacking && telegraphTimer <= 0.0f)
+      faceR = (velocity.x >= 0.0f);
   }
   else
   {
-    recoilTimer = spec->isBoss ? 0.14f : 0.20f;
-    velocity.x = sign * (spec->isBoss ? 85.0f : std::abs(speed));
+    const bool heavy = spec->isBoss || type == EnemyType::BattleTurtle;
+    recoilTimer = heavy ? 0.12f : 0.20f;
+    velocity.x = sign * (heavy ? 70.0f : std::abs(speed));
   }
+}
+
+void Enemy::markParryBonus(float duration)
+{
+  parryBonusTimer = std::max(parryBonusTimer, duration);
 }
 
 void Enemy::applyParryStun(float knockbackDirX, float duration)
@@ -300,8 +392,15 @@ void Enemy::applyParryStun(float knockbackDirX, float duration)
   const float sign = (knockbackDirX >= 0.0f) ? 1.0f : -1.0f;
   telegraphTimer = 0.0f;
   isAttacking = false;
-  stunTimer = std::max(stunTimer, duration);
-  attackCooldownTimer = std::max(attackCooldownTimer, 0.9f);
+  turtleMode = TurtleAttackMode::None;
+  turtleSecondShotPending = false;
+  centipedeMode = CentipedeAttackMode::None;
+  centipedeWallCrashStun = false;
+
+  const float actualDuration = (type == EnemyType::Centipede) ? std::max(duration, 0.85f) : duration;
+  stunTimer = std::max(stunTimer, actualDuration);
+  parryBonusTimer = std::max(parryBonusTimer, actualDuration + 1.15f);
+  attackCooldownTimer = std::max(attackCooldownTimer, 0.95f);
 
   if (spec->isFlying)
   {
@@ -310,10 +409,11 @@ void Enemy::applyParryStun(float knockbackDirX, float duration)
   }
   else
   {
-    velocity.x = sign * (spec->isBoss ? 145.0f : 225.0f);
-    velocity.y = spec->isBoss ? -65.0f : -120.0f;
+    const bool heavy = spec->isBoss || type == EnemyType::BattleTurtle;
+    velocity.x = sign * (heavy ? 125.0f : 225.0f);
+    velocity.y = heavy ? -50.0f : -120.0f;
     isGrounded = false;
-    recoilTimer = duration;
+    recoilTimer = actualDuration;
   }
 
   setActiveTexture(hurtTexture);
@@ -341,14 +441,37 @@ bool Enemy::takeDamage(int amount, float knockbackDirX, float knockbackMultiplie
 
   lastHitSwingId = swingId;
   hp = std::max(0, hp - amount);
-  isAttacking = false;
-  telegraphTimer = 0.0f;
+  isAggroed = true;
 
   const float kbScale = std::max(0.5f, knockbackMultiplier);
   if (hp > 0)
   {
     hitInvulnTimer = 0.08f;
-    hurtTimer = (kbScale > 1.5f) ? 0.28f : 0.20f;
+    hurtFlashTimer = 0.20f;
+
+    // Durante la preparacion o carga tipo tren de Centipede, o durante su aturdimiento por choque contra pared,
+    // conserva su estado (armadura en carga / ventana de castigo estable en aturdimiento)
+    if (type == EnemyType::Centipede &&
+        (centipedeMode == CentipedeAttackMode::Attack4ChargePrep ||
+         centipedeMode == CentipedeAttackMode::Attack4TrainCharge))
+    {
+      return true;
+    }
+
+    if (type == EnemyType::Centipede && centipedeWallCrashStun && stunTimer > 0.0f)
+    {
+      return true;
+    }
+
+    isAttacking = false;
+    telegraphTimer = 0.0f;
+    turtleMode = TurtleAttackMode::None;
+    turtleSecondShotPending = false;
+    centipedeMode = CentipedeAttackMode::None;
+
+    const bool heavy = spec->isBoss || type == EnemyType::BattleTurtle;
+    hurtTimer = heavy ? 0.16f : ((kbScale > 1.5f) ? 0.28f : 0.20f);
+
     if (knockbackDirX != 0.0f)
     {
       const float sign = (knockbackDirX >= 0.0f) ? 1.0f : -1.0f;
@@ -359,16 +482,17 @@ bool Enemy::takeDamage(int amount, float knockbackDirX, float knockbackMultiplie
       }
       else
       {
-        const float baseKnock = spec->isBoss ? 58.0f : 115.0f;
+        const float baseKnock = heavy ? 46.0f : 115.0f;
         velocity.x = sign * baseKnock * kbScale;
-        recoilTimer = (kbScale > 1.5f) ? (spec->isBoss ? 0.22f : 0.28f) : 0.14f;
-        if (kbScale > 1.5f)
+        recoilTimer = (kbScale > 1.5f) ? (heavy ? 0.18f : 0.28f) : 0.14f;
+        if (kbScale > 1.5f && !spec->isBoss)
         {
-          velocity.y = spec->isBoss ? -60.0f : -125.0f;
+          velocity.y = heavy ? -55.0f : -125.0f;
           isGrounded = false;
         }
       }
     }
+
     setActiveTexture(hurtTexture);
     enemyAnim.setAnim(hurtTexture, spec->hurtFrames, 0.11f);
     enemyAnim.reset();
@@ -379,15 +503,22 @@ bool Enemy::takeDamage(int amount, float knockbackDirX, float knockbackMultiplie
   else
   {
     dying = true;
+    isAttacking = false;
+    telegraphTimer = 0.0f;
+    turtleMode = TurtleAttackMode::None;
+    turtleSecondShotPending = false;
+    centipedeMode = CentipedeAttackMode::None;
+    centipedeWallCrashStun = false;
     hurtTimer = 0.0f;
+    hurtFlashTimer = 0.0f;
     stunTimer = 0.0f;
     hitInvulnTimer = 0.0f;
-    velocity.x = (knockbackDirX != 0.0f && kbScale > 1.5f) ? (knockbackDirX * 80.0f) : 0.0f;
+    velocity.x = (knockbackDirX != 0.0f && kbScale > 1.5f && !spec->isBoss) ? (knockbackDirX * 70.0f) : 0.0f;
     if (spec->isFlying)
       velocity.y = 0.0f;
     spEnemy->setColor(sf::Color::White);
     setActiveTexture(deathTexture);
-    enemyAnim.setAnim(deathTexture, spec->deathFrames, spec->isBoss ? 0.14f : 0.08f);
+    enemyAnim.setAnim(deathTexture, spec->deathFrames, spec->isBoss ? 0.18f : 0.09f);
     enemyAnim.reset();
     enemyAnim.updateAnim(0.0f, faceR, spec->nativeFacesRight, false);
     spEnemy->setTextureRect(enemyAnim.uvRect);
@@ -401,17 +532,35 @@ bool Enemy::isAttackThreatening() const
   if (dying || stunTimer > 0.0f || hurtTimer > 0.0f)
     return false;
 
+  if (type == EnemyType::Centipede)
+  {
+    if (centipedeMode == CentipedeAttackMode::Attack4TrainCharge)
+      return true;
+    if ((centipedeMode == CentipedeAttackMode::Attack2Slam ||
+         centipedeMode == CentipedeAttackMode::Attack3Bite) &&
+        isAttacking &&
+        enemyAnim.getCurrentFrame() <= spec->activeAttackEndFrame)
+    {
+      return true;
+    }
+    if (telegraphTimer > 0.0f && telegraphTimer <= 0.18f &&
+        centipedeMode != CentipedeAttackMode::Attack4ChargePrep)
+    {
+      return true;
+    }
+    return false;
+  }
+
   if (isAttacking && enemyAnim.getCurrentFrame() <= spec->activeAttackEndFrame)
     return true;
 
-  // Ventana justa al final del telegraph para recompensar el Parry anticipado
   if (telegraphTimer > 0.0f && telegraphTimer <= 0.14f)
     return true;
 
   return false;
 }
 
-void Enemy::updateFlying(float elapsed, float maxX)
+void Enemy::updateFlying(float elapsed, float minX, float maxX)
 {
   if (dying)
     return;
@@ -420,7 +569,7 @@ void Enemy::updateFlying(float elapsed, float maxX)
   {
     sf::Vector2f pos = spEnemy->getPosition();
     pos += velocity * elapsed;
-    pos.x = std::clamp(pos.x, 0.0f, maxX);
+    pos.x = std::clamp(pos.x, minX, maxX);
     pos.y = std::clamp(pos.y, 8.0f, flyingMaxY);
     spEnemy->setPosition(pos);
 
@@ -439,21 +588,34 @@ void Enemy::updateFlying(float elapsed, float maxX)
   const float centerY = hb.position.y + hb.size.y * 0.5f;
   const float dxToTarget = targetPos.x - centerX;
   const float dyToTarget = targetPos.y - centerY;
+  const float absDx = std::abs(dxToTarget);
+  const float absDy = std::abs(dyToTarget);
   const float distSq = dxToTarget * dxToTarget + dyToTarget * dyToTarget;
 
-  // Fase de preparacion (telegraph) antes del picado de ataque
+  // Evaluacion de rango de interes (aggro por proximidad) cuando no esta comprometido en un ataque
+  if (!isAttacking && telegraphTimer <= 0.0f)
+  {
+    if (!isAggroed)
+    {
+      if (absDx <= spec->aggroRangeX && absDy <= spec->aggroRangeY)
+        isAggroed = true;
+    }
+    else if (absDx > spec->aggroRangeX + 50.0f || absDy > spec->aggroRangeY + 50.0f)
+    {
+      isAggroed = false;
+    }
+  }
+
+  // Fase de preparacion (telegraph) con direccion Y vector de picado BLOQUEADOS
   if (telegraphTimer > 0.0f)
   {
     telegraphTimer = std::max(0.0f, telegraphTimer - elapsed);
-    faceR = (dxToTarget >= 0.0f);
+    faceR = (lockedAttackDir >= 0.0f);
     if (telegraphTimer <= 0.0f)
     {
       isAttacking = true;
       attackCooldownTimer = spec->attackCooldown;
-      const float dist = std::max(1.0f, std::sqrt(distSq));
-      const float swoopSpeed = spec->moveSpeed * speedMultiplier * 1.25f;
-      velocity.x = (dxToTarget / dist) * swoopSpeed;
-      velocity.y = (dyToTarget / dist) * swoopSpeed * 0.8f;
+      velocity = lockedSwoopVelocity;
       setActiveTexture(attackTexture);
       enemyAnim.setAnim(attackTexture, spec->attackFrames, 0.085f);
       enemyAnim.reset();
@@ -462,133 +624,203 @@ void Enemy::updateFlying(float elapsed, float maxX)
   }
 
   sf::Vector2f pos = spEnemy->getPosition();
-  pos += velocity * elapsed;
 
-  // Mantiene al Vulture patrullando su zona (~300 px) salvo que persiga al jugador cercano
-  const bool playerNearby = (std::abs(dxToTarget) < spec->aggroRange);
-  const float minPatrolX = playerNearby ? 0.0f : std::max(0.0f, homeX - 240.0f);
-  const float maxPatrolX = playerNearby ? maxX : std::min(maxX, homeX + 240.0f);
-
-  if (pos.x < minPatrolX)
+  if (isAttacking)
   {
-    pos.x = minPatrolX;
-    velocity.x = std::max(std::abs(velocity.x), spec->moveSpeed * 0.8f);
-  }
-  else if (pos.x > maxPatrolX)
-  {
-    pos.x = maxPatrolX;
-    velocity.x = -std::max(std::abs(velocity.x), spec->moveSpeed * 0.8f);
+    // Trayectoria bloqueada durante todo el picado (no corrige hacia el jugador)
+    pos += velocity * elapsed;
+    pos.x = std::clamp(pos.x, minX, maxX);
+    pos.y = std::clamp(pos.y, 10.0f, flyingMaxY);
+    faceR = (lockedAttackDir >= 0.0f);
+    spEnemy->setPosition(pos);
+    return;
   }
 
-  if (pos.y < 10.0f)
+  if (isAggroed)
   {
-    pos.y = 10.0f;
-    velocity.y = std::max(std::abs(velocity.y), 70.0f);
-  }
-  else if (pos.y > flyingMaxY)
-  {
-    pos.y = flyingMaxY;
-    velocity.y = -std::max(std::abs(velocity.y), 70.0f);
-  }
+    // Persecucion suave dentro del radio de aggro
+    const float dist = std::max(1.0f, std::sqrt(distSq));
+    const float desiredX = (dxToTarget / dist) * spec->moveSpeed * speedMultiplier * 0.92f;
+    const float desiredY = ((targetPos.y - 34.0f) - centerY) * 1.4f;
+    velocity.x += (desiredX - velocity.x) * std::min(1.0f, 3.8f * elapsed);
+    velocity.y += (std::clamp(desiredY, -90.0f, 90.0f) - velocity.y) * std::min(1.0f, 3.5f * elapsed);
+    pos += velocity * elapsed;
+    pos.x = std::clamp(pos.x, minX, maxX);
+    pos.y = std::clamp(pos.y, 12.0f, flyingMaxY);
+    faceR = (velocity.x >= 0.0f);
+    spEnemy->setPosition(pos);
 
-  faceR = (velocity.x >= 0.0f);
-  spEnemy->setPosition(pos);
-
-  // Inicia telegraph cuando se acerca al jugador
-  if (!isAttacking && attackCooldownTimer <= 0.0f && hurtTimer <= 0.0f)
-  {
-    if (distSq <= spec->attackRange * spec->attackRange)
+    if (attackCooldownTimer <= 0.0f && hurtTimer <= 0.0f && distSq <= spec->attackRange * spec->attackRange)
     {
+      // Bloquea direccion y trayectoria del picado al iniciar la preparacion
       telegraphTimer = spec->telegraphDuration;
-      faceR = (dxToTarget >= 0.0f);
+      lockedAttackDir = (dxToTarget >= 0.0f) ? 1.0f : -1.0f;
+      faceR = (lockedAttackDir >= 0.0f);
+      const float swoopSpeed = spec->moveSpeed * speedMultiplier * 1.35f;
+      lockedSwoopVelocity = {(dxToTarget / dist) * swoopSpeed, (dyToTarget / dist) * swoopSpeed * 0.85f};
+      velocity = {0.0f, 0.0f};
       setActiveTexture(attackTexture);
-      enemyAnim.setAnim(attackTexture, spec->attackFrames, 0.1f);
+      enemyAnim.setAnim(attackTexture, spec->attackFrames, 0.10f);
       enemyAnim.reset();
     }
   }
+  else
+  {
+    // Patrulla corta y serena alrededor de su nido/punto inicial
+    const float minPatrolX = std::max(minX, homeX - 95.0f);
+    const float maxPatrolX = std::min(maxX, homeX + 95.0f);
+    if (std::abs(velocity.x) < 35.0f)
+      velocity.x = patrolDir * spec->moveSpeed * 0.52f;
+    pos.x += velocity.x * elapsed;
+    if (pos.x <= minPatrolX)
+    {
+      pos.x = minPatrolX;
+      patrolDir = 1.0f;
+      velocity.x = spec->moveSpeed * 0.52f;
+    }
+    else if (pos.x >= maxPatrolX)
+    {
+      pos.x = maxPatrolX;
+      patrolDir = -1.0f;
+      velocity.x = -spec->moveSpeed * 0.52f;
+    }
+
+    const float targetY = std::clamp(homeY, 20.0f, 150.0f);
+    pos.y += (targetY - pos.y) * std::min(1.0f, 2.0f * elapsed);
+    faceR = (velocity.x >= 0.0f);
+    spEnemy->setPosition(pos);
+  }
 }
 
-void Enemy::updateGround(float elapsed, float maxX)
+void Enemy::updateBattleTurtle(float elapsed, float minX, float maxX)
 {
-  const sf::FloatRect prevHitbox = getHitbox();
-  const float prevBottom = prevHitbox.position.y + prevHitbox.size.y;
-  const float centerX = prevHitbox.position.x + prevHitbox.size.x * 0.5f;
-  const float centerY = prevHitbox.position.y + prevHitbox.size.y * 0.5f;
+  const sf::FloatRect hb = getHitbox();
+  const float centerX = hb.position.x + hb.size.x * 0.5f;
+  const float centerY = hb.position.y + hb.size.y * 0.5f;
   const float dxToTarget = targetPos.x - centerX;
   const float dyToTarget = targetPos.y - centerY;
   const float absDx = std::abs(dxToTarget);
+  const float absDy = std::abs(dyToTarget);
+
+  // Segundo disparo del doble canon desfasado 0.11 s (si no murio ni fue aturdida)
+  if (turtleSecondShotPending && !dying && stunTimer <= 0.0f && hurtTimer <= 0.0f)
+  {
+    turtleSecondShotTimer -= elapsed;
+    if (turtleSecondShotTimer <= 0.0f)
+    {
+      turtleSecondShotPending = false;
+      emitTurtleCannonShot(turtleMode == TurtleAttackMode::Diagonal45, true);
+    }
+  }
 
   if (!dying && stunTimer <= 0.0f && hurtTimer <= 0.0f && recoilTimer <= 0.0f)
   {
+    if (!isAttacking && telegraphTimer <= 0.0f)
+    {
+      if (!isAggroed)
+      {
+        if (absDx <= spec->aggroRangeX && absDy <= spec->aggroRangeY)
+          isAggroed = true;
+      }
+      else if (absDx > spec->aggroRangeX + 55.0f || absDy > spec->aggroRangeY + 55.0f)
+      {
+        isAggroed = false;
+      }
+    }
+
     if (telegraphTimer > 0.0f)
     {
-      // Pausa breve de preparacion legible antes de lanzar el golpe
+      // Direccion bloqueada durante todo el telegraph de canones
       telegraphTimer = std::max(0.0f, telegraphTimer - elapsed);
-      velocity.x *= std::max(0.0f, 1.0f - 8.0f * elapsed);
-      patrolDir = (dxToTarget >= 0.0f) ? 1.0f : -1.0f;
-      faceR = (patrolDir >= 0.0f);
+      velocity.x *= std::max(0.0f, 1.0f - 9.0f * elapsed);
+      faceR = (lockedAttackDir >= 0.0f);
 
       if (telegraphTimer <= 0.0f)
       {
         isAttacking = true;
+        turtleFirstShotFired = false;
+        turtleSecondShotPending = false;
         attackCooldownTimer = spec->attackCooldown;
-        const float lunge = spec->isBoss ? (spec->moveSpeed * 1.45f) : (spec->moveSpeed * 1.25f);
-        velocity.x = patrolDir * lunge;
-        setActiveTexture(attackTexture);
-        enemyAnim.setAnim(attackTexture, spec->attackFrames, spec->isBoss ? 0.11f : 0.08f);
+        velocity.x = 0.0f;
+
+        const sf::Texture *atkTex =
+            (turtleMode == TurtleAttackMode::Diagonal45) ? altAttackTexture : attackTexture;
+        setActiveTexture(atkTex);
+        enemyAnim.setAnim(atkTex, spec->attackFrames, 0.11f);
+        enemyAnim.reset();
+      }
+    }
+    else if (isAttacking)
+    {
+      // Compromiso total de ataque: permanece quieta y mirando en lockedAttackDir
+      velocity.x = 0.0f;
+      faceR = (lockedAttackDir >= 0.0f);
+
+      if (!turtleFirstShotFired && enemyAnim.getCurrentFrame() >= 1)
+      {
+        turtleFirstShotFired = true;
+        emitTurtleCannonShot(turtleMode == TurtleAttackMode::Diagonal45, false);
+        turtleSecondShotPending = true;
+        turtleSecondShotTimer = 0.11f;
+      }
+    }
+    else if (isAggroed)
+    {
+      patrolDir = (dxToTarget >= 0.0f) ? 1.0f : -1.0f;
+      faceR = (patrolDir >= 0.0f);
+
+      // Mantiene distancia media de artilleria (acercandose lento si esta lejos)
+      if (absDx > 215.0f)
+      {
+        velocity.x = patrolDir * spec->moveSpeed;
+      }
+      else
+      {
+        velocity.x = 0.0f;
+      }
+
+      if (attackCooldownTimer <= 0.0f && absDx <= spec->attackRange && absDy <= spec->aggroRangeY)
+      {
+        // Bloquea orientacion y elige exclusivamente Horizontal (attack4) o Diagonal 45° arriba (attack3)
+        lockedAttackDir = (dxToTarget >= 0.0f) ? 1.0f : -1.0f;
+        faceR = (lockedAttackDir >= 0.0f);
+        ++turtleSalvoCount;
+
+        if (dyToTarget < -28.0f || (turtleSalvoCount % 3 == 0 && absDx > 95.0f))
+          turtleMode = TurtleAttackMode::Diagonal45;
+        else
+          turtleMode = TurtleAttackMode::Horizontal;
+
+        telegraphTimer = spec->telegraphDuration;
+        velocity.x = 0.0f;
+        const sf::Texture *atkTex =
+            (turtleMode == TurtleAttackMode::Diagonal45) ? altAttackTexture : attackTexture;
+        setActiveTexture(atkTex);
+        enemyAnim.setAnim(atkTex, spec->attackFrames, 0.12f);
         enemyAnim.reset();
       }
     }
     else
     {
-      const float effectiveSpeed = spec->moveSpeed * (spec->isBoss ? 1.0f : speedMultiplier);
-      const bool inAggro = (absDx <= spec->aggroRange);
-
-      if (inAggro)
+      // Guardia calmada en Idle / patrulla corta antes de detectar al jugador
+      if (idlePauseTimer > 0.0f)
       {
-        if (absDx > 10.0f)
-          patrolDir = (dxToTarget >= 0.0f) ? 1.0f : -1.0f;
-
-        const float speedBoost = isAttacking ? (spec->isBoss ? 1.35f : 1.15f) : 1.0f;
-        velocity.x = patrolDir * effectiveSpeed * speedBoost;
-
-        // Hyena puede saltar para perseguir al jugador en plataformas elevadas
-        if (type == EnemyType::Hyena &&
-            isGrounded &&
-            hopCooldownTimer <= 0.0f &&
-            dyToTarget < -42.0f &&
-            absDx < 150.0f)
-        {
-          velocity.y = -360.0f;
-          isGrounded = false;
-          hopCooldownTimer = 1.6f;
-        }
+        idlePauseTimer = std::max(0.0f, idlePauseTimer - elapsed);
+        velocity.x = 0.0f;
+        if (idlePauseTimer <= 0.0f)
+          patrolWalkTimer = 1.4f;
       }
       else
       {
-        // Patrullaje local en su zona del nivel cuando el jugador esta lejos
-        const float patrolRadius = 120.0f;
-        if (centerX < homeX - patrolRadius)
+        patrolWalkTimer = std::max(0.0f, patrolWalkTimer - elapsed);
+        if (centerX < homeX - 55.0f)
           patrolDir = 1.0f;
-        else if (centerX > homeX + patrolRadius)
+        else if (centerX > homeX + 55.0f)
           patrolDir = -1.0f;
-        velocity.x = patrolDir * effectiveSpeed * 0.65f;
-      }
-
-      faceR = (patrolDir >= 0.0f);
-
-      // Inicia preparacion de ataque cuando el jugador entra en rango cuerpo a cuerpo
-      if (!isAttacking &&
-          attackCooldownTimer <= 0.0f &&
-          absDx <= spec->attackRange &&
-          std::abs(dyToTarget) <= (spec->isBoss ? 68.0f : 44.0f))
-      {
-        telegraphTimer = spec->telegraphDuration;
-        patrolDir = (dxToTarget >= 0.0f) ? 1.0f : -1.0f;
+        velocity.x = patrolDir * spec->moveSpeed * 0.55f;
         faceR = (patrolDir >= 0.0f);
-        setActiveTexture(attackTexture);
-        enemyAnim.setAnim(attackTexture, spec->attackFrames, 0.1f);
-        enemyAnim.reset();
+        if (patrolWalkTimer <= 0.0f)
+          idlePauseTimer = 1.6f;
       }
     }
   }
@@ -598,7 +830,311 @@ void Enemy::updateGround(float elapsed, float maxX)
   }
   else
   {
-    // Amortiguacion durante stun, hurt o repulsion
+    const float fric = 480.0f;
+    if (velocity.x > 0.0f)
+      velocity.x = std::max(0.0f, velocity.x - fric * elapsed);
+    else if (velocity.x < 0.0f)
+      velocity.x = std::min(0.0f, velocity.x + fric * elapsed);
+  }
+
+  integrateGroundPhysics(elapsed, minX, maxX);
+}
+
+void Enemy::updateCentipede(float elapsed, float minX, float maxX)
+{
+  const sf::FloatRect hb = getHitbox();
+  const float centerX = hb.position.x + hb.size.x * 0.5f;
+  const float dxToTarget = targetPos.x - centerX;
+  const float absDx = std::abs(dxToTarget);
+
+  if (stunTimer <= 0.0f && centipedeWallCrashStun)
+  {
+    centipedeWallCrashStun = false;
+  }
+
+  if (!dying && stunTimer <= 0.0f && hurtTimer <= 0.0f && recoilTimer <= 0.0f)
+  {
+    // 1. Preparacion de Carga tipo Tren (Centipede_attack4) + aparicion de plataforma temporal
+    if (centipedeMode == CentipedeAttackMode::Attack4ChargePrep)
+    {
+      telegraphTimer = std::max(0.0f, telegraphTimer - elapsed);
+      velocity.x = 0.0f;
+      faceR = (lockedAttackDir >= 0.0f);
+
+      if (telegraphTimer <= 0.0f)
+      {
+        centipedeMode = CentipedeAttackMode::Attack4TrainCharge;
+        isAttacking = true;
+        velocity.x = lockedAttackDir * 355.0f;
+        setActiveTexture(chargeAttackTexture);
+        enemyAnim.setAnim(chargeAttackTexture, 4, 0.06f);
+        enemyAnim.reset();
+      }
+    }
+    // 2. Carga tipo Tren de extremo a extremo hasta estamparse contra la pared opuesta
+    else if (centipedeMode == CentipedeAttackMode::Attack4TrainCharge)
+    {
+      velocity.x = lockedAttackDir * 355.0f;
+      faceR = (lockedAttackDir >= 0.0f);
+    }
+    // 3. Preparacion de ataque cuerpo a cuerpo lento (attack2 o attack3) con direccion bloqueada
+    else if (telegraphTimer > 0.0f)
+    {
+      telegraphTimer = std::max(0.0f, telegraphTimer - elapsed);
+      velocity.x *= std::max(0.0f, 1.0f - 8.0f * elapsed);
+      faceR = (lockedAttackDir >= 0.0f);
+
+      if (telegraphTimer <= 0.0f)
+      {
+        isAttacking = true;
+        attackCooldownTimer = spec->attackCooldown;
+
+        const bool isBite = (centipedeMode == CentipedeAttackMode::Attack3Bite);
+        velocity.x = lockedAttackDir * (isBite ? 132.0f : 65.0f);
+        const sf::Texture *atkTex = isBite ? altAttackTexture : attackTexture;
+        setActiveTexture(atkTex);
+        enemyAnim.setAnim(atkTex, 6, isBite ? 0.12f : 0.13f);
+        enemyAnim.reset();
+      }
+    }
+    // 4. Ejecucion de ataque cuerpo a cuerpo (direccion estrictamente bloqueada)
+    else if (isAttacking)
+    {
+      faceR = (lockedAttackDir >= 0.0f);
+      const float decel = (centipedeMode == CentipedeAttackMode::Attack3Bite) ? 160.0f : 190.0f;
+      if (velocity.x > 0.0f)
+        velocity.x = std::max(0.0f, velocity.x - decel * elapsed);
+      else if (velocity.x < 0.0f)
+        velocity.x = std::min(0.0f, velocity.x + decel * elapsed);
+    }
+    // 5. Acecho lento y eleccion de patron (attack2, attack3, attack4)
+    else
+    {
+      if (absDx > 14.0f)
+        patrolDir = (dxToTarget >= 0.0f) ? 1.0f : -1.0f;
+      faceR = (patrolDir >= 0.0f);
+
+      velocity.x = (absDx > 86.0f) ? (patrolDir * spec->moveSpeed) : 0.0f;
+
+      if (attackCooldownTimer <= 0.0f)
+      {
+        const bool triggerCharge = ((centipedeAttackCount % 3) == 2) || (absDx > 215.0f);
+        if (triggerCharge)
+        {
+          // Carga tipo Tren hacia el lado opuesto de la sala
+          ++centipedeAttackCount;
+          const float arenaMidX = (minWorldX + maxWorldX) * 0.5f;
+          if (centerX < arenaMidX - 85.0f)
+            lockedAttackDir = 1.0f;
+          else if (centerX > arenaMidX + 85.0f)
+            lockedAttackDir = -1.0f;
+          else
+            lockedAttackDir = (dxToTarget >= 0.0f) ? 1.0f : -1.0f;
+
+          patrolDir = lockedAttackDir;
+          faceR = (lockedAttackDir >= 0.0f);
+          centipedeMode = CentipedeAttackMode::Attack4ChargePrep;
+          centipedeChargeStartEvent = true;
+          telegraphTimer = 1.15f;
+          velocity.x = 0.0f;
+          setActiveTexture(chargeAttackTexture);
+          enemyAnim.setAnim(chargeAttackTexture, 4, 0.14f);
+          enemyAnim.reset();
+        }
+        else if (absDx <= spec->attackRange)
+        {
+          // Alterna entre attack2 (golpe vertical lento) y attack3 (mordida adelantada lenta)
+          const bool useAttack3 = ((centipedeAttackCount % 2) == 1);
+          ++centipedeAttackCount;
+          lockedAttackDir = (dxToTarget >= 0.0f) ? 1.0f : -1.0f;
+          patrolDir = lockedAttackDir;
+          faceR = (lockedAttackDir >= 0.0f);
+          centipedeMode = useAttack3
+              ? CentipedeAttackMode::Attack3Bite
+              : CentipedeAttackMode::Attack2Slam;
+          telegraphTimer = useAttack3 ? 0.56f : 0.62f;
+          velocity.x = 0.0f;
+          const sf::Texture *atkTex = useAttack3 ? altAttackTexture : attackTexture;
+          setActiveTexture(atkTex);
+          enemyAnim.setAnim(atkTex, 6, 0.13f);
+          enemyAnim.reset();
+        }
+      }
+    }
+  }
+  else if (dying)
+  {
+    velocity.x = 0.0f;
+  }
+  else
+  {
+    const float fric = 460.0f;
+    if (velocity.x > 0.0f)
+      velocity.x = std::max(0.0f, velocity.x - fric * elapsed);
+    else if (velocity.x < 0.0f)
+      velocity.x = std::min(0.0f, velocity.x + fric * elapsed);
+  }
+
+  integrateGroundPhysics(elapsed, minX, maxX);
+
+  // Detecta colision contra la pared opuesta durante la Carga tipo Tren -> Aturdido ~1.85 s
+  if (!dying && centipedeMode == CentipedeAttackMode::Attack4TrainCharge)
+  {
+    const float currentX = spEnemy->getPosition().x;
+    const bool hitLeftWall = (lockedAttackDir < 0.0f && currentX <= minX + 1.5f);
+    const bool hitRightWall = (lockedAttackDir > 0.0f && currentX >= maxX - 1.5f);
+    if (hitLeftWall || hitRightWall)
+    {
+      centipedeMode = CentipedeAttackMode::None;
+      isAttacking = false;
+      centipedeWallCrashEvent = true;
+      centipedeWallCrashStun = true;
+      stunTimer = 1.85f;
+      attackCooldownTimer = 1.35f;
+      velocity.x = -lockedAttackDir * 85.0f;
+      recoilTimer = 0.32f;
+
+      setActiveTexture(hurtTexture);
+      enemyAnim.setAnim(hurtTexture, spec->hurtFrames, 0.15f);
+      enemyAnim.reset();
+      enemyAnim.updateAnim(0.0f, faceR, spec->nativeFacesRight, false);
+      spEnemy->setTextureRect(enemyAnim.uvRect);
+    }
+  }
+}
+
+void Enemy::updateGround(float elapsed, float minX, float maxX)
+{
+  const sf::FloatRect prevHitbox = getHitbox();
+  const float centerX = prevHitbox.position.x + prevHitbox.size.x * 0.5f;
+  const float centerY = prevHitbox.position.y + prevHitbox.size.y * 0.5f;
+  const float dxToTarget = targetPos.x - centerX;
+  const float dyToTarget = targetPos.y - centerY;
+  const float absDx = std::abs(dxToTarget);
+  const float absDy = std::abs(dyToTarget);
+
+  if (!dying && stunTimer <= 0.0f && hurtTimer <= 0.0f && recoilTimer <= 0.0f)
+  {
+    // Evaluacion de rango de aggro por proximidad (260 px horizontal / 120 px vertical)
+    if (!isAttacking && telegraphTimer <= 0.0f)
+    {
+      if (!isAggroed)
+      {
+        if (absDx <= spec->aggroRangeX && absDy <= spec->aggroRangeY)
+          isAggroed = true;
+      }
+      else if (absDx > spec->aggroRangeX + 45.0f || absDy > spec->aggroRangeY + 45.0f)
+      {
+        isAggroed = false;
+        idlePauseTimer = 1.1f;
+      }
+    }
+
+    if (telegraphTimer > 0.0f)
+    {
+      // Direccion estrictamente BLOQUEADA al iniciar el ataque (no corrige hacia el jugador)
+      telegraphTimer = std::max(0.0f, telegraphTimer - elapsed);
+      velocity.x *= std::max(0.0f, 1.0f - 8.5f * elapsed);
+      faceR = (lockedAttackDir >= 0.0f);
+
+      if (telegraphTimer <= 0.0f)
+      {
+        isAttacking = true;
+        attackCooldownTimer = spec->attackCooldown;
+        velocity.x = lockedAttackDir * spec->moveSpeed * speedMultiplier * 1.25f;
+        setActiveTexture(attackTexture);
+        enemyAnim.setAnim(attackTexture, spec->attackFrames, 0.085f);
+        enemyAnim.reset();
+      }
+    }
+    else if (isAttacking)
+    {
+      // Compromiso de ataque: mantiene la direccion y trayectoria bloqueadas hasta terminar
+      faceR = (lockedAttackDir >= 0.0f);
+      const float drag = 190.0f;
+      if (velocity.x > 0.0f)
+        velocity.x = std::max(0.0f, velocity.x - drag * elapsed);
+      else if (velocity.x < 0.0f)
+        velocity.x = std::min(0.0f, velocity.x + drag * elapsed);
+    }
+    else if (isAggroed)
+    {
+      const float effectiveSpeed = spec->moveSpeed * speedMultiplier;
+      if (absDx > 10.0f)
+        patrolDir = (dxToTarget >= 0.0f) ? 1.0f : -1.0f;
+      velocity.x = patrolDir * effectiveSpeed;
+      faceR = (patrolDir >= 0.0f);
+
+      // Hyena puede saltar para alcanzar plataformas cuando el jugador esta dentro del radio de aggro
+      if (type == EnemyType::Hyena &&
+          isGrounded &&
+          hopCooldownTimer <= 0.0f &&
+          dyToTarget < -42.0f &&
+          absDx < 140.0f)
+      {
+        velocity.y = -360.0f;
+        isGrounded = false;
+        hopCooldownTimer = 1.6f;
+      }
+
+      // Inicia preparacion de ataque y BLOQUEA la direccion faceR
+      if (attackCooldownTimer <= 0.0f &&
+          absDx <= spec->attackRange &&
+          absDy <= 44.0f)
+      {
+        telegraphTimer = spec->telegraphDuration;
+        lockedAttackDir = (dxToTarget >= 0.0f) ? 1.0f : -1.0f;
+        patrolDir = lockedAttackDir;
+        faceR = (lockedAttackDir >= 0.0f);
+        setActiveTexture(attackTexture);
+        enemyAnim.setAnim(attackTexture, spec->attackFrames, 0.10f);
+        enemyAnim.reset();
+      }
+    }
+    else
+    {
+      // Sin aggro: alterna entre reposo (Idle) y patrulla corta local alrededor de homeX
+      const float effectiveSpeed = spec->moveSpeed * speedMultiplier;
+      if (idlePauseTimer > 0.0f)
+      {
+        idlePauseTimer = std::max(0.0f, idlePauseTimer - elapsed);
+        velocity.x = 0.0f;
+        if (idlePauseTimer <= 0.0f)
+        {
+          patrolWalkTimer = 1.35f;
+          if (centerX < homeX - 50.0f)
+            patrolDir = 1.0f;
+          else if (centerX > homeX + 50.0f)
+            patrolDir = -1.0f;
+          else
+            patrolDir = -patrolDir;
+        }
+      }
+      else
+      {
+        patrolWalkTimer = std::max(0.0f, patrolWalkTimer - elapsed);
+        const float patrolRadius = 68.0f;
+        if (centerX < homeX - patrolRadius)
+          patrolDir = 1.0f;
+        else if (centerX > homeX + patrolRadius)
+          patrolDir = -1.0f;
+        velocity.x = patrolDir * effectiveSpeed * 0.55f;
+        faceR = (patrolDir >= 0.0f);
+
+        if (patrolWalkTimer <= 0.0f)
+        {
+          idlePauseTimer = 1.45f;
+          velocity.x = 0.0f;
+        }
+      }
+    }
+  }
+  else if (dying)
+  {
+    velocity.x = 0.0f;
+  }
+  else
+  {
     const float recoilFriction = (stunTimer > 0.0f) ? 520.0f : 450.0f;
     if (velocity.x > 0.0f)
       velocity.x = std::max(0.0f, velocity.x - recoilFriction * elapsed);
@@ -606,22 +1142,35 @@ void Enemy::updateGround(float elapsed, float maxX)
       velocity.x = std::min(0.0f, velocity.x + recoilFriction * elapsed);
   }
 
-  // Gravedad e integracion
+  integrateGroundPhysics(elapsed, minX, maxX);
+}
+
+void Enemy::integrateGroundPhysics(float elapsed, float minX, float maxX)
+{
+  const sf::FloatRect prevHitbox = getHitbox();
+  const float prevBottom = prevHitbox.position.y + prevHitbox.size.y;
+
   velocity.y += gravity * elapsed;
   sf::Vector2f pos = spEnemy->getPosition();
   pos += velocity * elapsed;
 
-  if (pos.x < 0.0f)
+  if (pos.x < minX)
   {
-    pos.x = 0.0f;
-    patrolDir = 1.0f;
-    velocity.x = std::abs(velocity.x);
+    pos.x = minX;
+    if (!isAttacking && !isTrainCharging())
+    {
+      patrolDir = 1.0f;
+      velocity.x = std::abs(velocity.x);
+    }
   }
   else if (pos.x > maxX)
   {
     pos.x = maxX;
-    patrolDir = -1.0f;
-    velocity.x = -std::abs(velocity.x);
+    if (!isAttacking && !isTrainCharging())
+    {
+      patrolDir = -1.0f;
+      velocity.x = -std::abs(velocity.x);
+    }
   }
 
   spEnemy->setPosition(pos);
@@ -636,7 +1185,9 @@ void Enemy::updateGround(float elapsed, float maxX)
 
     for (const Terrain &terrain : *terrains)
     {
-      if (spec->isBoss && terrain.isOneWay())
+      if (!terrain.isActive())
+        continue;
+      if ((spec->isBoss || type == EnemyType::BattleTurtle) && terrain.isOneWay())
         continue;
 
       float surfaceTop = 0.0f;
@@ -691,36 +1242,84 @@ void Enemy::updateAnimation(float elapsed)
   if (dying)
   {
     setActiveTexture(deathTexture);
-    enemyAnim.setAnim(deathTexture, spec->deathFrames, spec->isBoss ? 0.14f : 0.08f);
+    enemyAnim.setAnim(deathTexture, spec->deathFrames, spec->isBoss ? 0.18f : 0.09f);
     enemyAnim.updateAnim(elapsed, faceR, spec->nativeFacesRight, false);
   }
   else if (stunTimer > 0.0f || hurtTimer > 0.0f)
   {
     setActiveTexture(hurtTexture);
-    enemyAnim.setAnim(hurtTexture, spec->hurtFrames, 0.12f);
-    enemyAnim.updateAnim(elapsed, faceR, spec->nativeFacesRight, false);
+    enemyAnim.setAnim(hurtTexture, spec->hurtFrames, 0.13f);
+    enemyAnim.updateAnim(elapsed, faceR, spec->nativeFacesRight, stunTimer > 0.0f);
+  }
+  else if (type == EnemyType::Centipede && centipedeMode == CentipedeAttackMode::Attack4ChargePrep)
+  {
+    setActiveTexture(chargeAttackTexture);
+    enemyAnim.setAnim(chargeAttackTexture, 4, 0.14f);
+    enemyAnim.updateAnim(0.0f, faceR, spec->nativeFacesRight, false);
+  }
+  else if (type == EnemyType::Centipede && centipedeMode == CentipedeAttackMode::Attack4TrainCharge)
+  {
+    setActiveTexture(chargeAttackTexture);
+    enemyAnim.setAnim(chargeAttackTexture, 4, 0.06f);
+    enemyAnim.updateAnim(elapsed, faceR, spec->nativeFacesRight, true);
   }
   else if (telegraphTimer > 0.0f)
   {
-    // Congela en los primeros frames de ataque para que el jugador lea el golpe
-    setActiveTexture(attackTexture);
-    enemyAnim.setAnim(attackTexture, spec->attackFrames, 0.15f);
+    const sf::Texture *tex = attackTexture;
+    int frames = spec->attackFrames;
+    if (type == EnemyType::BattleTurtle && turtleMode == TurtleAttackMode::Diagonal45)
+    {
+      tex = altAttackTexture;
+    }
+    else if (type == EnemyType::Centipede && centipedeMode == CentipedeAttackMode::Attack3Bite)
+    {
+      tex = altAttackTexture;
+      frames = 6;
+    }
+    setActiveTexture(tex);
+    enemyAnim.setAnim(tex, frames, 0.15f);
     enemyAnim.updateAnim(0.0f, faceR, spec->nativeFacesRight, false);
   }
   else if (isAttacking)
   {
-    setActiveTexture(attackTexture);
-    enemyAnim.setAnim(attackTexture, spec->attackFrames, spec->isBoss ? 0.11f : 0.08f);
+    const sf::Texture *tex = attackTexture;
+    int frames = spec->attackFrames;
+    float frameTime = 0.085f;
+    if (type == EnemyType::BattleTurtle)
+    {
+      tex = (turtleMode == TurtleAttackMode::Diagonal45) ? altAttackTexture : attackTexture;
+      frameTime = 0.11f;
+    }
+    else if (type == EnemyType::Centipede)
+    {
+      const bool isBite = (centipedeMode == CentipedeAttackMode::Attack3Bite);
+      tex = isBite ? altAttackTexture : attackTexture;
+      frames = 6;
+      frameTime = isBite ? 0.12f : 0.13f;
+    }
+
+    setActiveTexture(tex);
+    enemyAnim.setAnim(tex, frames, frameTime);
     enemyAnim.updateAnim(elapsed, faceR, spec->nativeFacesRight, false);
     if (enemyAnim.isFinished())
     {
       isAttacking = false;
+      if (type == EnemyType::BattleTurtle)
+        turtleMode = TurtleAttackMode::None;
+      else if (type == EnemyType::Centipede)
+        centipedeMode = CentipedeAttackMode::None;
     }
+  }
+  else if (!spec->isFlying && std::abs(velocity.x) < 4.0f)
+  {
+    setActiveTexture(idleTexture);
+    enemyAnim.setAnim(idleTexture, spec->idleFrames, 0.15f);
+    enemyAnim.updateAnim(elapsed, faceR, spec->nativeFacesRight, true);
   }
   else
   {
     setActiveTexture(walkTexture);
-    enemyAnim.setAnim(walkTexture, spec->walkFrames, spec->isBoss ? 0.14f : 0.1f);
+    enemyAnim.setAnim(walkTexture, spec->walkFrames, spec->isBoss ? 0.14f : 0.10f);
     enemyAnim.updateAnim(elapsed, faceR, spec->nativeFacesRight, true);
   }
 
@@ -733,10 +1332,19 @@ void Enemy::updateVisualTint()
   {
     spEnemy->setColor(sf::Color::White);
   }
+  else if (hurtFlashTimer > 0.0f)
+  {
+    spEnemy->setColor(sf::Color(255, 130, 130));
+  }
   else if (stunTimer > 0.0f)
   {
-    const bool pulse = (static_cast<int>(stunTimer * 18.0f) % 2) == 0;
-    spEnemy->setColor(pulse ? sf::Color(255, 245, 165) : sf::Color(255, 210, 90));
+    const bool pulse = (static_cast<int>(stunTimer * 16.0f) % 2) == 0;
+    spEnemy->setColor(pulse ? sf::Color(255, 245, 165) : sf::Color(255, 205, 80));
+  }
+  else if (type == EnemyType::Centipede && centipedeMode == CentipedeAttackMode::Attack4ChargePrep)
+  {
+    const bool flash = (static_cast<int>(telegraphTimer * 18.0f) % 2) == 0;
+    spEnemy->setColor(flash ? sf::Color(255, 195, 85) : sf::Color(255, 130, 75));
   }
   else if (hurtTimer > 0.0f)
   {
@@ -772,11 +1380,21 @@ void Enemy::update(float elapsed)
   if (hurtTimer > 0.0f)
     hurtTimer = std::max(0.0f, hurtTimer - elapsed);
 
-  const float maxX = std::max(0.0f, worldWidth - spEnemy->getGlobalBounds().size.x);
+  if (hurtFlashTimer > 0.0f)
+    hurtFlashTimer = std::max(0.0f, hurtFlashTimer - elapsed);
+
+  if (parryBonusTimer > 0.0f)
+    parryBonusTimer = std::max(0.0f, parryBonusTimer - elapsed);
+
+  const float maxX = std::max(minWorldX, maxWorldX - spEnemy->getGlobalBounds().size.x);
   if (spec->isFlying)
-    updateFlying(elapsed, maxX);
+    updateFlying(elapsed, minWorldX, maxX);
+  else if (type == EnemyType::BattleTurtle)
+    updateBattleTurtle(elapsed, minWorldX, maxX);
+  else if (type == EnemyType::Centipede)
+    updateCentipede(elapsed, minWorldX, maxX);
   else
-    updateGround(elapsed, maxX);
+    updateGround(elapsed, minWorldX, maxX);
 
   updateAnimation(elapsed);
   updateVisualTint();
@@ -808,14 +1426,37 @@ sf::Sprite Enemy::getSprite() const
   return *spEnemy;
 }
 
+sf::Vector2f Enemy::getCenter() const
+{
+  const sf::FloatRect hb = getHitbox();
+  return {hb.position.x + hb.size.x * 0.5f, hb.position.y + hb.size.y * 0.5f};
+}
+
 sf::FloatRect Enemy::getHitbox() const
 {
   const sf::FloatRect bounds = spEnemy->getGlobalBounds();
   const float s = spec->scale;
-  const float scaledOffsetX = spec->nativeHitboxOffsetX * s;
-  const float scaledOffsetY = spec->hitboxOffsetY * s;
-  const float scaledW = spec->hitboxWidth * s;
-  const float scaledH = spec->hitboxHeight * s;
+
+  float offsetX = spec->nativeHitboxOffsetX;
+  float offsetY = spec->hitboxOffsetY;
+  float width = spec->hitboxWidth;
+  float height = spec->hitboxHeight;
+
+  // Durante la carga tipo tren, Centipede se agacha por debajo de la plataforma temporal (y >= 224)
+  if (type == EnemyType::Centipede &&
+      (centipedeMode == CentipedeAttackMode::Attack4TrainCharge ||
+       centipedeMode == CentipedeAttackMode::Attack4ChargePrep))
+  {
+    offsetX = 12.0f;
+    offsetY = 46.0f;
+    width = 56.0f;
+    height = 25.0f;
+  }
+
+  const float scaledOffsetX = offsetX * s;
+  const float scaledOffsetY = offsetY * s;
+  const float scaledW = width * s;
+  const float scaledH = height * s;
 
   const bool isFlipped = (faceR != spec->nativeFacesRight);
   const float left = !isFlipped
@@ -827,21 +1468,66 @@ sf::FloatRect Enemy::getHitbox() const
 
 std::optional<sf::FloatRect> Enemy::getAttackHitbox() const
 {
-  if (!isAttacking || dying || stunTimer > 0.0f || hurtTimer > 0.0f || activeTexture != attackTexture)
+  if (dying || stunTimer > 0.0f || hurtTimer > 0.0f)
+    return std::nullopt;
+
+  // Battle Turtle ataca mediante proyectiles de sus dos canones (sin golpe melee extra)
+  if (type == EnemyType::BattleTurtle)
+    return std::nullopt;
+
+  const sf::FloatRect bounds = spEnemy->getGlobalBounds();
+  const float s = spec->scale;
+  const bool isFlipped = (faceR != spec->nativeFacesRight);
+
+  if (type == EnemyType::Centipede)
+  {
+    if (centipedeMode == CentipedeAttackMode::Attack4TrainCharge)
+    {
+      const float scaledOffsetX = 9.0f * s;
+      const float scaledOffsetY = 46.0f * s;
+      const float scaledW = 60.0f * s;
+      const float scaledH = 25.0f * s;
+      const float left = !isFlipped
+          ? bounds.position.x + scaledOffsetX
+          : bounds.position.x + (bounds.size.x - scaledOffsetX - scaledW);
+      return sf::FloatRect({left, bounds.position.y + scaledOffsetY}, {scaledW, scaledH});
+    }
+
+    if (!isAttacking)
+      return std::nullopt;
+
+    const int frame = enemyAnim.getCurrentFrame();
+    if (frame < 3 || frame > 4)
+      return std::nullopt;
+
+    const bool isBite = (centipedeMode == CentipedeAttackMode::Attack3Bite);
+    const float atkOffX = isBite ? 4.0f : 5.0f;
+    const float atkOffY = isBite ? 40.0f : 32.0f;
+    const float atkW = isBite ? 40.0f : 36.0f;
+    const float atkH = isBite ? 30.0f : 38.0f;
+
+    const float scaledOffsetX = atkOffX * s;
+    const float scaledOffsetY = atkOffY * s;
+    const float scaledW = atkW * s;
+    const float scaledH = atkH * s;
+    const float left = !isFlipped
+        ? bounds.position.x + scaledOffsetX
+        : bounds.position.x + (bounds.size.x - scaledOffsetX - scaledW);
+    return sf::FloatRect({left, bounds.position.y + scaledOffsetY}, {scaledW, scaledH});
+  }
+
+  if (!isAttacking || activeTexture != attackTexture)
     return std::nullopt;
 
   const int frame = enemyAnim.getCurrentFrame();
   if (frame < spec->activeAttackStartFrame || frame > spec->activeAttackEndFrame)
     return std::nullopt;
 
-  const sf::FloatRect bounds = spEnemy->getGlobalBounds();
-  const float s = spec->scale;
   const float scaledOffsetX = spec->attackOffsetX * s;
   const float scaledOffsetY = spec->attackOffsetY * s;
   const float scaledW = spec->attackWidth * s;
   const float scaledH = spec->attackHeight * s;
 
-  const bool isFlipped = (faceR != spec->nativeFacesRight);
   const float left = !isFlipped
       ? bounds.position.x + scaledOffsetX
       : bounds.position.x + (bounds.size.x - scaledOffsetX - scaledW);

@@ -14,6 +14,7 @@ class Terrain
 private:
   std::vector<sf::Sprite> tiles;
   Collider collider;
+  bool active = true;
 
 public:
   static constexpr float tileSize = 32.0f;
@@ -33,6 +34,8 @@ public:
   const Collider &getCollider() const { return collider; }
   const sf::FloatRect &getBounds() const { return collider.getBounds(); }
   bool isOneWay() const { return collider.isOneWay(); }
+  bool isActive() const { return active; }
+  void setActive(bool value) { active = value; }
 };
 
 #endif
