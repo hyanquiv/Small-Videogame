@@ -18,6 +18,7 @@ Tras la modernización y las Fases 1, 2 y 3, el proyecto cuenta con:
 Small-Videogame/
 ├── CMakeLists.txt           # Configuración CMake (C++17 + SFML 3.0 + todos los módulos activos + copia de assets)
 ├── GEMINI.md                # Este documento de contexto técnico
+├── generate_controls_buttons.py # Generador Python (Pillow) de controls-sel.png y controls-unsel.png (160x80)
 ├── main.cpp                 # Punto de entrada: carga highscore.dat, crea MenuScene y arranca "Swamp Escape" (576x324)
 ├── headers/include/         # Cabeceras públicas (.h) desacopladas, con prefijos sf:: y std::
 │   ├── Animation.h          # Spritesheet horizontal, reinicio seguro, orientación nativa y soporte one-shot
@@ -72,7 +73,7 @@ Small-Videogame/
 
 ## 3. Assets Integrados
 
-- **Menú (`assets/menu-tiles/`):** `swampescape-logo.png`, `play-sel/unsel.png`, `records-sel/unsel.png`, `exit-sel/unsel.png`, `back-sel.png`.
+- **Menú (`assets/menu-tiles/`):** `swampescape-logo.png`, `play-sel/unsel.png`, `records-sel/unsel.png`, `controls-sel/unsel.png`, `exit-sel/unsel.png`, `back-sel.png`.
 - **Escenario (`assets/swamp-game-tileset/`):**
   - `2 Background/Layers/1.png`–`5.png` (5 capas parallax `576x324`) y `Background.png` (menú/Game Over).
   - `1 Tiles/`: `Tile_01.png`, `Tile_02.png`, `Tile_03.png`, `Tile_12.png` (suelo), `Tile_07.png`, `Tile_08.png`, `Tile_09.png` (plataformas elevadas).
@@ -83,7 +84,7 @@ Small-Videogame/
 - **Efectos (`assets/characters/4 Effects/`):** `Run_dust_8x38.png` (6f de 38x8: impactos, destello de Parry y rastro de Dodge Roll) y `SteamMan_steam_14x28.png` (4f de 28x14, vapor al atacar o correr con `SteamMan`).
 - **Enemigos (`assets/desert-enemys/`):** `4 Vulture/`, `2 Hyena/`, `3 Scorpio/`, `5 Mummy/` (cada uno con `walk`, `attack`, `hurt`, `death`, orientación nativa izquierda).
 - **Jefe (`assets/swamp-bosses/2 Battle turtle/`):** `Battle_turtle_walk.png`, `Battle_turtle_attack2.png`, `Battle_turtle_hurt.png`, `Battle_turtle_death.png` (`72x72`, orientación nativa izquierda).
-- **Fuentes (`assets/font/`):** `Cave-Story.ttf` y `pixelated.ttf`.
+- **Fuentes (`assets/font/`):** `pixelated.ttf` (fuente única unificada en todo el juego con `setSmooth(false)` en `ResourceManager`); `Cave-Story.ttf` permanece en disco como legado sin referencias activas.
 - **Música (`assets/music/`):** `MenuBGM.wav` (`MenuScene`) y `GameBGM.wav` (`PlayScene`).
 
 ---
@@ -128,8 +129,12 @@ Small-Videogame/
   - Activación por flanco con `Escape` o `P` (mientras el jugador vive): congela la simulación completa (física, enemigos, temporizadores, cámara/shake y puntuación) y pausa/reanuda `PlayScene::bgm`.
   - Overlay pixel art fijo (`window.getDefaultView()`) con velo oscuro, panel de doble borde, título `"PAUSA"` y 4 opciones navegables con `W`/`S` o `Arriba`/`Abajo`: **Continuar**, **Volumen / Mutear** (`A`/`D` o `Izq`/`Der` en pasos de `10%`, `Enter`/`M` para silenciar con barra visual de 10 segmentos), **Reiniciar** (`PlayScene` manteniendo personaje) y **Volver al Menú** (`MenuScene`).
 - **Panel de Controles en `MenuScene` (`MenuSubState::Controls`):**
-  - Navegación principal ampliada a 4 opciones (`PLAY` → `RECORDS` → `CONTROLES` → `EXIT`) con botón pixel art coherente para `"CONTROLES"` y `font.setSmooth(false)` en `ResourceManager::getFont()` para tipografía pixel art nítida.
+  - Navegación principal ampliada a 4 opciones (`PLAY` → `RECORDS` → `CONTROLES` → `EXIT`) mediante sprites consistentes cargados vía `ResourceManager`.
   - Subestado `MenuSubState::Controls` con marco pixel art de doble borde, tabla en dos columnas (insignias de teclas para movimiento, salto, Dodge Roll, combo 3 golpes/Parry y pausa), recordatorio de las reglas Souls (`+1 HP` al matar / estamina al hacer Parry), sprite `back-sel.png` y retorno al menú con `Enter`, `Escape` o `Backspace`.
+- **Homogeneización Visual, Tipografía `pixelated.ttf`, Logo Ampliado y Assets de Controles:**
+  - Script `generate_controls_buttons.py` en la raíz que genera `assets/menu-tiles/controls-sel.png` y `assets/menu-tiles/controls-unsel.png` (`160x80`, tablón pixel art idéntico a `play`/`records`/`exit`, texto `"CONTROLES"` centrado, tono apagado en `unsel` y brillo verde-dorado + adornos laterales en `sel`), cargados como sprites nativos en `MenuScene` y copiados automáticamente a `build/assets/menu-tiles/`.
+  - Logo `swampescape-logo.png` ampliado a escala `1.35f` en `MenuScene` (origen visual `{105.0f, 54.5f}` centrado en `{288.0f, 68.0f}`) con reacomodo vertical equilibrado de los 4 botones (`y = 158, 195, 232, 269`) sin solapamientos.
+  - Unificación total a `assets/font/pixelated.ttf` con `setSmooth(false)` en `ResourceManager::getFont()` (eliminando toda referencia a `Cave-Story.ttf`) y escalado general de textos (~20–25%+) en el HUD y textos flotantes de `PlayScene`, menú de pausa, `CharacterSelectScene`, `MenuScene` (Récords y Controles) y `EndScene`.
 
 ### 4.5 Oportunidades de Mejora Futura
 - **Proyectiles y variedad de jefes:** Reutilizar `Bullet1.png`–`Bullet4.png` de `Battle turtle` para ataques a distancia o alternar jefes con `1 Centipede/` y `3 Big bloated/`.

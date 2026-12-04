@@ -37,23 +37,23 @@ PlayScene::PlayScene()
 
   dustTexture = &rm.getTexture("./assets/characters/4 Effects/Run_dust_8x38.png");
 
-  caveFontRef = &rm.getFont("./assets/font/Cave-Story.ttf");
-  scoreText.emplace(*caveFontRef, "PUNTAJE: 0", 28);
+  pixelFontRef = &rm.getFont("./assets/font/pixelated.ttf");
+
+  scoreText.emplace(*pixelFontRef, "PUNTAJE: 0", 21);
   scoreText->setFillColor(sf::Color::White);
   scoreText->setOutlineColor(sf::Color::Black);
   scoreText->setOutlineThickness(1.5f);
-  scoreText->setPosition({10.0f, 2.0f});
+  scoreText->setPosition({10.0f, 6.0f});
 
-  pixelFontRef = &rm.getFont("./assets/font/pixelated.ttf");
-  bossNameText.emplace(*pixelFontRef, "BATTLE TURTLE", 11);
+  bossNameText.emplace(*pixelFontRef, "BATTLE TURTLE", 15);
   bossNameText->setFillColor(sf::Color(255, 225, 75));
   bossNameText->setOutlineColor(sf::Color::Black);
-  bossNameText->setOutlineThickness(1.0f);
+  bossNameText->setOutlineThickness(1.5f);
 
-  comboText.emplace(*pixelFontRef, "", 15);
+  comboText.emplace(*pixelFontRef, "", 19);
   comboText->setOutlineColor(sf::Color::Black);
   comboText->setOutlineThickness(1.5f);
-  comboText->setPosition({12.0f, 36.0f});
+  comboText->setPosition({10.0f, 34.0f});
 
   // Crea al personaje seleccionado al inicio del recorrido (x = 90, suelo y = 260)
   auto character = std::make_unique<Character>(
@@ -735,7 +735,7 @@ void PlayScene::update(float elapsed)
                 (playerCenter.x + enemyCenter.x) * 0.5f,
                 (playerCenter.y + enemyCenter.y) * 0.5f - 6.0f};
             spawnDustEffect(clashPos, 2.35f, sf::Color(255, 245, 160));
-            spawnFloatingText("PARRY!", {clashPos.x, clashPos.y - 22.0f}, sf::Color(255, 235, 95), 16, 0.90f);
+            spawnFloatingText("PARRY!", {clashPos.x, clashPos.y - 24.0f}, sf::Color(255, 235, 95), 20, 0.90f);
           }
           else
           {
@@ -759,7 +759,7 @@ void PlayScene::update(float elapsed)
             if (player->heal(1))
             {
               SoundManager::play(SoundId::Heal, 66.0f);
-              spawnFloatingText("+1 HP", {playerCenter.x, playerBox.position.y - 14.0f}, sf::Color(115, 255, 135), 13, 0.80f);
+              spawnFloatingText("+1 HP", {playerCenter.x, playerBox.position.y - 16.0f}, sf::Color(115, 255, 135), 16, 0.80f);
             }
           }
         }
@@ -770,7 +770,7 @@ void PlayScene::update(float elapsed)
         SoundManager::play(SoundId::Parry, 86.0f);
         triggerScreenShake(6.5f, 0.16f);
         hitStopTimer = std::max(hitStopTimer, 0.040f);
-        showComboBanner("PARRY! +20 STA", sf::Color(255, 235, 95), 16, 1.25f);
+        showComboBanner("PARRY! +20 STA", sf::Color(255, 235, 95), 20, 1.25f);
       }
       else if (landedNormalHit)
       {
@@ -785,14 +785,14 @@ void PlayScene::update(float elapsed)
           showComboBanner(
               finisherKill ? "COMBO x3! +50%" : "COMBO x3!",
               sf::Color(255, 110, 45),
-              16,
+              20,
               1.40f);
         }
         else if (comboStep == 2)
         {
           triggerScreenShake(4.0f, 0.11f);
           hitStopTimer = std::max(hitStopTimer, 0.030f);
-          showComboBanner("COMBO x2", sf::Color(255, 225, 70), 15, 1.15f);
+          showComboBanner("COMBO x2", sf::Color(255, 225, 70), 19, 1.15f);
         }
         else
         {
@@ -816,7 +816,7 @@ void PlayScene::update(float elapsed)
               crate.hitbox.position.x + crate.hitbox.size.x * 0.5f,
               crate.hitbox.position.y + crate.hitbox.size.y * 0.5f};
           spawnDustEffect(crateCenter, 1.85f, sf::Color(235, 195, 130));
-          spawnFloatingText("+25 STA", {crateCenter.x, crateCenter.y - 18.0f}, sf::Color(115, 240, 145), 12, 0.75f);
+          spawnFloatingText("+25 STA", {crateCenter.x, crateCenter.y - 20.0f}, sf::Color(115, 240, 145), 15, 0.75f);
           SoundManager::play(SoundId::Hit, 64.0f, 1.12f);
           triggerScreenShake(2.2f, 0.07f);
         }
@@ -839,8 +839,8 @@ void PlayScene::update(float elapsed)
             shrineHitbox.position.x + shrineHitbox.size.x * 0.5f,
             shrineHitbox.position.y + shrineHitbox.size.y * 0.4f};
         spawnDustEffect(shrineCenter, 2.3f, sf::Color(175, 255, 120));
-        spawnFloatingText("SANTUARIO! +150", {shrineCenter.x, shrineCenter.y - 24.0f}, sf::Color(180, 255, 115), 14, 1.35f);
-        showComboBanner("VIDA COMPLETA!", sf::Color(120, 255, 140), 15, 1.40f);
+        spawnFloatingText("SANTUARIO! +150", {shrineCenter.x, shrineCenter.y - 26.0f}, sf::Color(180, 255, 115), 18, 1.35f);
+        showComboBanner("VIDA COMPLETA!", sf::Color(120, 255, 140), 19, 1.40f);
         triggerScreenShake(3.5f, 0.10f);
       }
     }
@@ -1066,7 +1066,7 @@ void PlayScene::drawBossHud(sf::RenderWindow &window) const
   constexpr float barWidth = 200.0f;
   constexpr float barHeight = 10.0f;
   const float barX = (windowWidth - barWidth) * 0.5f;
-  constexpr float barY = 18.0f;
+  constexpr float barY = 22.0f;
 
   sf::RectangleShape barBg({barWidth, barHeight});
   barBg.setPosition({barX, barY});
@@ -1090,7 +1090,7 @@ void PlayScene::drawBossHud(sf::RenderWindow &window) const
   {
     sf::Text label = *bossNameText;
     label.setString(activeBoss->getDisplayName());
-    label.setPosition({(windowWidth - label.getLocalBounds().size.x) * 0.5f, 3.0f});
+    label.setPosition({std::floor((windowWidth - label.getLocalBounds().size.x) * 0.5f), 2.0f});
     window.draw(label);
   }
 }
@@ -1103,10 +1103,10 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
   window.draw(veil);
 
   // Panel centrado estilo pixel art con borde doble (coordenadas enteras)
-  constexpr float panelX = 96.0f;
-  constexpr float panelY = 42.0f;
-  constexpr float panelW = 384.0f;
-  constexpr float panelH = 224.0f;
+  constexpr float panelX = 76.0f;
+  constexpr float panelY = 30.0f;
+  constexpr float panelW = 424.0f;
+  constexpr float panelH = 242.0f;
 
   sf::RectangleShape outerDark({panelW + 8.0f, panelH + 8.0f});
   outerDark.setPosition({panelX - 4.0f, panelY - 4.0f});
@@ -1142,25 +1142,25 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
     window.draw(rivet);
   }
 
-  // Titulo "PAUSA"
-  if (caveFontRef != nullptr)
-  {
-    sf::Text title(*caveFontRef, "PAUSA", 44);
-    title.setFillColor(sf::Color(255, 225, 70));
-    title.setOutlineColor(sf::Color::Black);
-    title.setOutlineThickness(1.5f);
-    title.setPosition({std::floor((windowWidth - title.getLocalBounds().size.x) * 0.5f), panelY + 2.0f});
-    window.draw(title);
-  }
+  if (pixelFontRef == nullptr)
+    return;
+
+  // Titulo "PAUSA" en pixelated.ttf
+  sf::Text title(*pixelFontRef, "PAUSA", 34);
+  title.setFillColor(sf::Color(255, 225, 70));
+  title.setOutlineColor(sf::Color::Black);
+  title.setOutlineThickness(1.5f);
+  const sf::FloatRect titleBounds = title.getLocalBounds();
+  title.setPosition({
+      std::floor((windowWidth - titleBounds.size.x) * 0.5f - titleBounds.position.x),
+      panelY + 8.0f});
+  window.draw(title);
 
   // Divisor horizontal pixel art bajo el titulo
   sf::RectangleShape divider({panelW - 40.0f, 2.0f});
-  divider.setPosition({panelX + 20.0f, panelY + 56.0f});
+  divider.setPosition({panelX + 20.0f, panelY + 50.0f});
   divider.setFillColor(sf::Color(110, 140, 75, 210));
   window.draw(divider);
-
-  if (pixelFontRef == nullptr)
-    return;
 
   // Etiquetas de las 4 opciones
   const int volPercent = static_cast<int>(std::lround(Global::masterVolume));
@@ -1175,8 +1175,8 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
       "REINICIAR",
       "VOLVER AL MENU"};
 
-  constexpr float rowStartY = panelY + 70.0f;
-  constexpr float rowStepY = 34.0f;
+  constexpr float rowStartY = panelY + 64.0f;
+  constexpr float rowStepY = 40.0f;
 
   for (int i = 0; i < 4; ++i)
   {
@@ -1185,7 +1185,7 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
 
     if (selected)
     {
-      sf::RectangleShape rowHighlight({panelW - 28.0f, 26.0f});
+      sf::RectangleShape rowHighlight({panelW - 28.0f, 30.0f});
       rowHighlight.setPosition({panelX + 14.0f, rowY - 3.0f});
       rowHighlight.setFillColor(sf::Color(42, 68, 46, 205));
       rowHighlight.setOutlineThickness(1.0f);
@@ -1194,7 +1194,7 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
     }
 
     const std::string display = (selected ? "> " : "  ") + labels[static_cast<std::size_t>(i)];
-    sf::Text opt(*pixelFontRef, display, 14);
+    sf::Text opt(*pixelFontRef, display, 19);
     opt.setOutlineColor(sf::Color::Black);
     opt.setOutlineThickness(1.0f);
     if (selected)
@@ -1203,9 +1203,12 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
     }
     else
     {
-      opt.setFillColor((i == 1 && Global::isMuted) ? sf::Color(190, 110, 105) : sf::Color(205, 220, 205));
+      opt.setFillColor((i == 1 && Global::isMuted) ? sf::Color(190, 110, 105) : sf::Color(210, 224, 210));
     }
-    opt.setPosition({panelX + 24.0f, rowY + 1.0f});
+    const sf::FloatRect ob = opt.getLocalBounds();
+    opt.setPosition({
+        panelX + 24.0f,
+        std::floor(rowY + (24.0f - ob.size.y) * 0.5f - ob.position.y - 1.0f)});
     window.draw(opt);
 
     // Barra visual pixel art de volumen (10 segmentos) junto a la opcion de audio
@@ -1213,11 +1216,11 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
     {
       constexpr int segments = 10;
       constexpr float segW = 6.0f;
-      constexpr float segH = 10.0f;
+      constexpr float segH = 12.0f;
       constexpr float segGap = 2.0f;
       constexpr float barTotalW = segments * segW + (segments - 1) * segGap;
       const float barX = panelX + panelW - 24.0f - barTotalW;
-      const float barY = rowY + 5.0f;
+      const float barY = rowY + 6.0f;
 
       sf::RectangleShape barFrame({barTotalW + 4.0f, segH + 4.0f});
       barFrame.setPosition({barX - 2.0f, barY - 2.0f});
@@ -1243,8 +1246,8 @@ void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
   }
 
   // Pie breve con controles de navegacion del menu de pausa
-  sf::Text hint(*pixelFontRef, "ARRIBA/ABAJO: Mover   IZQ/DER: Volumen   ENTER: Elegir   M: Mutear", 11);
-  hint.setFillColor(sf::Color(215, 230, 210));
+  sf::Text hint(*pixelFontRef, "ARRIBA/ABAJO: Mover  |  IZQ/DER: Volumen  |  ENTER: Elegir  |  M: Mutear", 14);
+  hint.setFillColor(sf::Color(220, 234, 215));
   hint.setOutlineColor(sf::Color::Black);
   hint.setOutlineThickness(1.0f);
   hint.setPosition({std::floor((windowWidth - hint.getLocalBounds().size.x) * 0.5f), panelY + panelH + 14.0f});

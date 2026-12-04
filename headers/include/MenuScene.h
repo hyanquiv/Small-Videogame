@@ -29,15 +29,14 @@ class MenuScene : public BaseScene
   int selectedIndex = 0;
 
   // Referencias no propietarias a recursos gestionados por ResourceManager
-  const sf::Font *caveFontRef = nullptr;
   const sf::Font *pixelFontRef = nullptr;
 
-  // Sprites de los 3 botones con textura en assets/menu-tiles/ (indices de opcion 0, 1 y 3)
-  std::array<const sf::Texture *, 3> selectedTextures{};
-  std::array<const sf::Texture *, 3> unselectedTextures{};
-  std::array<std::optional<sf::Sprite>, 3> buttonSprites;
+  // Sprites de los 4 botones en assets/menu-tiles/ (PLAY, RECORDS, CONTROLES, EXIT)
+  std::array<const sf::Texture *, mainOptionCount> selectedTextures{};
+  std::array<const sf::Texture *, mainOptionCount> unselectedTextures{};
+  std::array<std::optional<sf::Sprite>, mainOptionCount> buttonSprites;
 
-  // Fondo, logo y boton pixel art de CONTROLES (opcion 2)
+  // Fondo, logo ampliado y texto de ayuda
   std::optional<sf::Sprite> bgSprite;
   sf::RectangleShape dimOverlay;
   std::optional<sf::Sprite> logoSprite;
@@ -64,7 +63,6 @@ class MenuScene : public BaseScene
 
   void refreshButtonTextures();
   void refreshRecordsText();
-  void drawControlsButton(sf::RenderWindow &w) const;
   void drawControlsPanel(sf::RenderWindow &w) const;
 
 public:

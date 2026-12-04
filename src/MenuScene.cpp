@@ -14,87 +14,89 @@ MenuScene::MenuScene()
 {
   auto &rm = ResourceManager::getInstance();
 
-  // Fondo con leve oscurecimiento para resaltar el logo y botones
+  // Fondo con leve oscurecimiento para resaltar el logo ampliado y los botones
   const sf::Texture &bgTex = rm.getTexture("./assets/swamp-game-tileset/2 Background/Background.png");
   bgSprite.emplace(bgTex);
 
   dimOverlay.setSize({windowWidth, windowHeight});
   dimOverlay.setFillColor(sf::Color(0, 0, 0, 115));
 
-  // Logo Swamp Escape (250x125)
+  // Logo Swamp Escape ampliado (250x125; caja opaca [18..192] x [6..103], centro visual {105, 54.5})
   const sf::Texture &logoTex = rm.getTexture("./assets/menu-tiles/swampescape-logo.png");
   logoSprite.emplace(logoTex);
-  constexpr float logoScale = 0.74f;
+  logoSprite->setOrigin({105.0f, 54.5f});
+  constexpr float logoScale = 1.35f;
   logoSprite->setScale({logoScale, logoScale});
-  const float logoWidth = logoSprite->getGlobalBounds().size.x;
-  logoSprite->setPosition({std::floor((windowWidth - logoWidth) * 0.5f), 4.0f});
+  logoSprite->setPosition({288.0f, 68.0f});
 
-  // Botones con sprite en assets/menu-tiles/: PLAY (0), RECORDS (1), EXIT (3)
+  // Los 4 botones del menu principal (160x80; tabla opaca [3..154] x [8..70], centro {78.5, 39})
   selectedTextures = {
       &rm.getTexture("./assets/menu-tiles/play-sel.png"),
       &rm.getTexture("./assets/menu-tiles/records-sel.png"),
+      &rm.getTexture("./assets/menu-tiles/controls-sel.png"),
       &rm.getTexture("./assets/menu-tiles/exit-sel.png")};
   unselectedTextures = {
       &rm.getTexture("./assets/menu-tiles/play-unsel.png"),
       &rm.getTexture("./assets/menu-tiles/records-unsel.png"),
+      &rm.getTexture("./assets/menu-tiles/controls-unsel.png"),
       &rm.getTexture("./assets/menu-tiles/exit-unsel.png")};
 
-  constexpr float buttonScale = 0.54f;
-  // PLAY (y=102), RECORDS (y=148), [CONTROLES pixel art en y=198], EXIT (y=238)
-  constexpr std::array<float, 3> spriteButtonYs = {102.0f, 148.0f, 238.0f};
+  constexpr float buttonScale = 0.52f;
+  constexpr std::array<float, mainOptionCount> buttonCenterYs = {158.0f, 195.0f, 232.0f, 269.0f};
   for (std::size_t i = 0; i < buttonSprites.size(); ++i)
   {
     buttonSprites[i].emplace(*unselectedTextures[i]);
+    buttonSprites[i]->setOrigin({78.5f, 39.0f});
     buttonSprites[i]->setScale({buttonScale, buttonScale});
-    const float bw = buttonSprites[i]->getGlobalBounds().size.x;
-    buttonSprites[i]->setPosition({std::floor((windowWidth - bw) * 0.5f), spriteButtonYs[i]});
+    buttonSprites[i]->setPosition({288.0f, buttonCenterYs[i]});
   }
   refreshButtonTextures();
 
-  // Fuentes compartidas (setSmooth(false) aplicado en ResourceManager)
-  caveFontRef = &rm.getFont("./assets/font/Cave-Story.ttf");
+  // Fuente unificada pixelated.ttf con setSmooth(false) desde ResourceManager
   pixelFontRef = &rm.getFont("./assets/font/pixelated.ttf");
 
-  navHintText.emplace(*pixelFontRef, "W/S o Flechas: Navegar  |  ENTER: Seleccionar", 13);
-  navHintText->setFillColor(sf::Color(225, 235, 220));
+  navHintText.emplace(*pixelFontRef, "W/S o Flechas: Navegar  |  ENTER: Seleccionar", 16);
+  navHintText->setFillColor(sf::Color(225, 238, 220));
   navHintText->setOutlineColor(sf::Color::Black);
   navHintText->setOutlineThickness(1.0f);
   navHintText->setPosition({std::floor((windowWidth - navHintText->getLocalBounds().size.x) * 0.5f), 296.0f});
 
-  // Overlay de Records
-  recordsPanel.setSize({380.0f, 192.0f});
-  recordsPanel.setPosition({(windowWidth - 380.0f) * 0.5f, 112.0f});
-  recordsPanel.setFillColor(sf::Color(18, 28, 20, 234));
+  // Overlay de Records debajo del logo ampliado
+  recordsPanel.setSize({416.0f, 168.0f});
+  recordsPanel.setPosition({(windowWidth - 416.0f) * 0.5f, 142.0f});
+  recordsPanel.setFillColor(sf::Color(18, 28, 20, 236));
   recordsPanel.setOutlineThickness(2.0f);
-  recordsPanel.setOutlineColor(sf::Color(160, 195, 95));
+  recordsPanel.setOutlineColor(sf::Color(165, 200, 95));
 
-  recordsTitleText.emplace(*caveFontRef, "RECORDS", 44);
+  recordsTitleText.emplace(*pixelFontRef, "RECORDS", 32);
   recordsTitleText->setFillColor(sf::Color(255, 225, 65));
   recordsTitleText->setOutlineColor(sf::Color::Black);
   recordsTitleText->setOutlineThickness(1.5f);
-  recordsTitleText->setPosition({std::floor((windowWidth - recordsTitleText->getLocalBounds().size.x) * 0.5f), 116.0f});
+  recordsTitleText->setPosition({std::floor((windowWidth - recordsTitleText->getLocalBounds().size.x) * 0.5f), 148.0f});
 
-  recordsScoreText.emplace(*pixelFontRef, "", 18);
+  recordsScoreText.emplace(*pixelFontRef, "", 24);
   recordsScoreText->setFillColor(sf::Color::White);
+  recordsScoreText->setOutlineColor(sf::Color::Black);
+  recordsScoreText->setOutlineThickness(1.0f);
   refreshRecordsText();
 
   const sf::Texture &backTex = rm.getTexture("./assets/menu-tiles/back-sel.png");
   backButtonSprite.emplace(backTex);
-  constexpr float backScale = 0.58f;
-  backButtonSprite->setScale({backScale, backScale});
-  const float backWidth = backButtonSprite->getGlobalBounds().size.x;
-  backButtonSprite->setPosition({std::floor((windowWidth - backWidth) * 0.5f), 216.0f});
+  backButtonSprite->setOrigin({78.5f, 39.0f});
+  backButtonSprite->setScale({0.56f, 0.56f});
+  backButtonSprite->setPosition({288.0f, 252.0f});
 
-  recordsHintText.emplace(*pixelFontRef, "Presione ENTER o ESC para volver", 13);
-  recordsHintText->setFillColor(sf::Color(210, 220, 205));
-  recordsHintText->setPosition({std::floor((windowWidth - recordsHintText->getLocalBounds().size.x) * 0.5f), 276.0f});
+  recordsHintText.emplace(*pixelFontRef, "Presione ENTER o ESC para volver", 16);
+  recordsHintText->setFillColor(sf::Color(215, 228, 210));
+  recordsHintText->setOutlineColor(sf::Color::Black);
+  recordsHintText->setOutlineThickness(1.0f);
+  recordsHintText->setPosition({std::floor((windowWidth - recordsHintText->getLocalBounds().size.x) * 0.5f), 280.0f});
 
   // Boton de regreso para el panel de Controles
   controlsBackSprite.emplace(backTex);
-  constexpr float controlsBackScale = 0.50f;
-  controlsBackSprite->setScale({controlsBackScale, controlsBackScale});
-  const float cbWidth = controlsBackSprite->getGlobalBounds().size.x;
-  controlsBackSprite->setPosition({std::floor((windowWidth - cbWidth) * 0.5f), 245.0f});
+  controlsBackSprite->setOrigin({78.5f, 39.0f});
+  controlsBackSprite->setScale({0.52f, 0.52f});
+  controlsBackSprite->setPosition({288.0f, 267.0f});
 
   // Musica de menu
   if (!bgm.openFromFile("./assets/music/MenuBGM.wav"))
@@ -125,11 +127,9 @@ MenuScene::~MenuScene()
 
 void MenuScene::refreshButtonTextures()
 {
-  // Mapea botones sprite (0 -> PLAY, 1 -> RECORDS, 2 -> EXIT) a indices de menu (0, 1, 3)
-  constexpr std::array<int, 3> optionIndices = {0, 1, 3};
   for (std::size_t i = 0; i < buttonSprites.size(); ++i)
   {
-    const bool isSelected = (optionIndices[i] == selectedIndex);
+    const bool isSelected = (static_cast<int>(i) == selectedIndex);
     buttonSprites[i]->setTexture(isSelected ? *selectedTextures[i] : *unselectedTextures[i], true);
   }
 }
@@ -139,7 +139,7 @@ void MenuScene::refreshRecordsText()
   if (!recordsScoreText)
     return;
   recordsScoreText->setString("PUNTAJE MAXIMO: " + std::to_string(Global::highScore));
-  recordsScoreText->setPosition({std::floor((windowWidth - recordsScoreText->getLocalBounds().size.x) * 0.5f), 176.0f});
+  recordsScoreText->setPosition({std::floor((windowWidth - recordsScoreText->getLocalBounds().size.x) * 0.5f), 192.0f});
 }
 
 void MenuScene::update(float /*elapsed*/)
@@ -225,63 +225,18 @@ void MenuScene::update(float /*elapsed*/)
   }
 }
 
-void MenuScene::drawControlsButton(sf::RenderWindow &w) const
-{
-  // Boton pixel art coherente con la paleta de madera y brillo verde-dorado de menu-tiles
-  const bool isSelected = (selectedIndex == 2);
-  constexpr float btnW = 114.0f;
-  constexpr float btnH = 34.0f;
-  const float btnX = std::floor((windowWidth - btnW) * 0.5f);
-  constexpr float btnY = 198.0f;
-
-  // Borde doble estilo pixel art
-  sf::RectangleShape outerBorder({btnW + 6.0f, btnH + 6.0f});
-  outerBorder.setPosition({btnX - 3.0f, btnY - 3.0f});
-  outerBorder.setFillColor(sf::Color(18, 12, 14, 245));
-  w.draw(outerBorder);
-
-  sf::RectangleShape innerBorder({btnW + 2.0f, btnH + 2.0f});
-  innerBorder.setPosition({btnX - 1.0f, btnY - 1.0f});
-  innerBorder.setFillColor(isSelected ? sf::Color(185, 225, 55) : sf::Color(102, 82, 62));
-  w.draw(innerBorder);
-
-  sf::RectangleShape plank({btnW - 2.0f, btnH - 2.0f});
-  plank.setPosition({btnX + 1.0f, btnY + 1.0f});
-  plank.setFillColor(isSelected ? sf::Color(94, 62, 42) : sf::Color(66, 46, 35, 238));
-  w.draw(plank);
-
-  // Veta sutil de madera pixel art en la parte inferior del boton
-  sf::RectangleShape shade({btnW - 2.0f, 4.0f});
-  shade.setPosition({btnX + 1.0f, btnY + btnH - 5.0f});
-  shade.setFillColor(isSelected ? sf::Color(68, 42, 28) : sf::Color(48, 32, 24));
-  w.draw(shade);
-
-  if (caveFontRef != nullptr)
-  {
-    sf::Text label(*caveFontRef, "CONTROLES", 24);
-    label.setFillColor(isSelected ? sf::Color(185, 235, 65) : sf::Color(168, 178, 152));
-    label.setOutlineColor(isSelected ? sf::Color(26, 46, 16) : sf::Color(20, 14, 14));
-    label.setOutlineThickness(1.5f);
-    const sf::FloatRect lb = label.getLocalBounds();
-    label.setPosition({
-        std::floor(btnX + (btnW - lb.size.x) * 0.5f - lb.position.x),
-        std::floor(btnY + (btnH - lb.size.y) * 0.5f - lb.position.y - 1.0f)});
-    w.draw(label);
-  }
-}
-
 void MenuScene::drawControlsPanel(sf::RenderWindow &w) const
 {
   // Velo extra para enfocar el panel de controles sobre el fondo del pantano
   sf::RectangleShape veil({windowWidth, windowHeight});
-  veil.setFillColor(sf::Color(8, 14, 10, 120));
+  veil.setFillColor(sf::Color(8, 14, 10, 125));
   w.draw(veil);
 
-  // Panel centrado estilo pixel art con borde doble (508 x 294)
-  constexpr float panelX = 34.0f;
-  constexpr float panelY = 14.0f;
-  constexpr float panelW = 508.0f;
-  constexpr float panelH = 296.0f;
+  // Panel centrado estilo pixel art con borde doble (528 x 300)
+  constexpr float panelX = 24.0f;
+  constexpr float panelY = 12.0f;
+  constexpr float panelW = 528.0f;
+  constexpr float panelH = 300.0f;
 
   sf::RectangleShape outerDark({panelW + 8.0f, panelH + 8.0f});
   outerDark.setPosition({panelX - 4.0f, panelY - 4.0f});
@@ -300,7 +255,7 @@ void MenuScene::drawControlsPanel(sf::RenderWindow &w) const
 
   sf::RectangleShape panelBg({panelW - 4.0f, panelH - 4.0f});
   panelBg.setPosition({panelX + 2.0f, panelY + 2.0f});
-  panelBg.setFillColor(sf::Color(18, 28, 22, 240));
+  panelBg.setFillColor(sf::Color(18, 28, 22, 242));
   w.draw(panelBg);
 
   // Remaches pixel art en las 4 esquinas
@@ -317,25 +272,25 @@ void MenuScene::drawControlsPanel(sf::RenderWindow &w) const
     w.draw(rivet);
   }
 
-  // Titulo superior "CONTROLES"
-  if (caveFontRef != nullptr)
+  if (pixelFontRef != nullptr)
   {
-    sf::Text title(*caveFontRef, "CONTROLES", 40);
+    // Titulo superior "CONTROLES" con tipografia robusta pixelated.ttf
+    sf::Text title(*pixelFontRef, "CONTROLES", 32);
     title.setFillColor(sf::Color(255, 225, 65));
     title.setOutlineColor(sf::Color::Black);
     title.setOutlineThickness(1.5f);
-    title.setPosition({std::floor((windowWidth - title.getLocalBounds().size.x) * 0.5f), panelY + 2.0f});
+    const sf::FloatRect titleBounds = title.getLocalBounds();
+    title.setPosition({
+        std::floor((windowWidth - titleBounds.size.x) * 0.5f - titleBounds.position.x),
+        panelY + 8.0f});
     w.draw(title);
-  }
 
-  // Divisor horizontal bajo el titulo
-  sf::RectangleShape divider({panelW - 36.0f, 2.0f});
-  divider.setPosition({panelX + 18.0f, panelY + 52.0f});
-  divider.setFillColor(sf::Color(110, 140, 75, 215));
-  w.draw(divider);
+    // Divisor horizontal bajo el titulo
+    sf::RectangleShape divider({panelW - 36.0f, 2.0f});
+    divider.setPosition({panelX + 18.0f, panelY + 46.0f});
+    divider.setFillColor(sf::Color(110, 140, 75, 215));
+    w.draw(divider);
 
-  if (pixelFontRef != nullptr)
-  {
     struct ControlRow
     {
       const char *keys;
@@ -349,12 +304,12 @@ void MenuScene::drawControlsPanel(sf::RenderWindow &w) const
         {"J (x3)", "COMBO 3 GOLPES / PARRY AL CHOCAR"},
         {"ESC / P", "PAUSAR PARTIDA"}}};
 
-    constexpr float badgeX = panelX + 20.0f;
-    constexpr float badgeW = 166.0f;
-    constexpr float badgeH = 20.0f;
-    constexpr float actionX = badgeX + badgeW + 16.0f;
-    constexpr float startY = panelY + 62.0f;
-    constexpr float rowPitch = 28.0f;
+    constexpr float badgeX = panelX + 18.0f;
+    constexpr float badgeW = 178.0f;
+    constexpr float badgeH = 22.0f;
+    constexpr float actionX = badgeX + badgeW + 14.0f;
+    constexpr float startY = panelY + 56.0f;
+    constexpr float rowPitch = 29.0f;
 
     for (std::size_t i = 0; i < rows.size(); ++i)
     {
@@ -376,7 +331,7 @@ void MenuScene::drawControlsPanel(sf::RenderWindow &w) const
       keyBevel.setFillColor(sf::Color(22, 34, 26));
       w.draw(keyBevel);
 
-      sf::Text keyText(*pixelFontRef, rows[i].keys, 11);
+      sf::Text keyText(*pixelFontRef, rows[i].keys, 15);
       keyText.setFillColor(sf::Color(255, 232, 95));
       keyText.setOutlineColor(sf::Color::Black);
       keyText.setOutlineThickness(1.0f);
@@ -387,7 +342,7 @@ void MenuScene::drawControlsPanel(sf::RenderWindow &w) const
       w.draw(keyText);
 
       // Accion y detalle mecanico a la derecha
-      sf::Text actionText(*pixelFontRef, rows[i].action, 12);
+      sf::Text actionText(*pixelFontRef, rows[i].action, 16);
       actionText.setFillColor(sf::Color(232, 242, 228));
       actionText.setOutlineColor(sf::Color::Black);
       actionText.setOutlineThickness(1.0f);
@@ -400,29 +355,32 @@ void MenuScene::drawControlsPanel(sf::RenderWindow &w) const
 
     // Franja inferior destacando la regla Souls (Rally + Parry)
     constexpr float tipY = panelY + 205.0f;
-    sf::RectangleShape tipBg({panelW - 40.0f, 22.0f});
-    tipBg.setPosition({panelX + 20.0f, tipY});
-    tipBg.setFillColor(sf::Color(28, 46, 30, 225));
+    sf::RectangleShape tipBg({panelW - 36.0f, 24.0f});
+    tipBg.setPosition({panelX + 18.0f, tipY});
+    tipBg.setFillColor(sf::Color(28, 46, 30, 228));
     tipBg.setOutlineThickness(1.0f);
     tipBg.setOutlineColor(sf::Color(135, 185, 90, 215));
     w.draw(tipBg);
 
-    sf::Text soulsTip(*pixelFontRef, "MATAR ENEMIGOS RESTAURA +1 HP  |  PARRY RECUPERA ESTAMINA", 10);
+    sf::Text soulsTip(*pixelFontRef, "MATAR ENEMIGOS RESTAURA +1 HP  |  PARRY RECUPERA ESTAMINA", 14);
     soulsTip.setFillColor(sf::Color(150, 245, 160));
     soulsTip.setOutlineColor(sf::Color::Black);
     soulsTip.setOutlineThickness(1.0f);
     const sf::FloatRect tb = soulsTip.getLocalBounds();
     soulsTip.setPosition({
         std::floor((windowWidth - tb.size.x) * 0.5f - tb.position.x),
-        std::floor(tipY + (22.0f - tb.size.y) * 0.5f - tb.position.y - 1.0f)});
+        std::floor(tipY + (24.0f - tb.size.y) * 0.5f - tb.position.y - 1.0f)});
     w.draw(soulsTip);
 
     // Pie con teclas de salida
-    sf::Text backHint(*pixelFontRef, "ENTER / ESC / BACKSPACE para volver", 11);
-    backHint.setFillColor(sf::Color(205, 220, 200));
+    sf::Text backHint(*pixelFontRef, "ENTER / ESC / BACKSPACE para volver", 15);
+    backHint.setFillColor(sf::Color(210, 226, 205));
     backHint.setOutlineColor(sf::Color::Black);
     backHint.setOutlineThickness(1.0f);
-    backHint.setPosition({std::floor((windowWidth - backHint.getLocalBounds().size.x) * 0.5f), panelY + panelH - 18.0f});
+    const sf::FloatRect hb = backHint.getLocalBounds();
+    backHint.setPosition({
+        std::floor((windowWidth - hb.size.x) * 0.5f - hb.position.x),
+        panelY + panelH - 22.0f});
     w.draw(backHint);
   }
 
@@ -450,13 +408,11 @@ void MenuScene::draw(sf::RenderWindow &w)
 
   if (state == MenuSubState::Main)
   {
-    if (buttonSprites[0])
-      w.draw(*buttonSprites[0]); // PLAY
-    if (buttonSprites[1])
-      w.draw(*buttonSprites[1]); // RECORDS
-    drawControlsButton(w);       // CONTROLES
-    if (buttonSprites[2])
-      w.draw(*buttonSprites[2]); // EXIT
+    for (const auto &btn : buttonSprites)
+    {
+      if (btn)
+        w.draw(*btn);
+    }
 
     if (navHintText)
       w.draw(*navHintText);

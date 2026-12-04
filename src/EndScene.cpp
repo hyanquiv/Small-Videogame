@@ -5,6 +5,7 @@
 #include "../headers/include/PlayScene.h"
 #include "../headers/include/ResourceManager.h"
 #include "../headers/include/SoundManager.h"
+#include <cmath>
 #include <memory>
 #include <sstream>
 #include <SFML/Window/Keyboard.hpp>
@@ -19,26 +20,33 @@ EndScene::EndScene()
   dimOverlay.setSize({576.0f, 324.0f});
   dimOverlay.setFillColor(sf::Color(0, 0, 0, 165));
 
-  const sf::Font &titleFont = rm.getFont("./assets/font/Cave-Story.ttf");
   const sf::Font &pixelFont = rm.getFont("./assets/font/pixelated.ttf");
 
-  titleText.emplace(titleFont, "GAME OVER", 110);
+  titleText.emplace(pixelFont, "GAME OVER", 62);
   titleText->setFillColor(sf::Color(235, 70, 65));
-  titleText->setPosition({(576.0f - titleText->getLocalBounds().size.x) / 2.0f, 10.0f});
+  titleText->setOutlineColor(sf::Color::Black);
+  titleText->setOutlineThickness(2.0f);
+  titleText->setPosition({std::floor((576.0f - titleText->getLocalBounds().size.x) * 0.5f), 32.0f});
 
   std::stringstream ss;
   ss << "PUNTAJE MAXIMO: " << Global::highScore;
-  scoreText.emplace(pixelFont, ss.str(), 22);
+  scoreText.emplace(pixelFont, ss.str(), 28);
   scoreText->setFillColor(sf::Color(255, 225, 65));
-  scoreText->setPosition({(576.0f - scoreText->getLocalBounds().size.x) / 2.0f, 155.0f});
+  scoreText->setOutlineColor(sf::Color::Black);
+  scoreText->setOutlineThickness(1.5f);
+  scoreText->setPosition({std::floor((576.0f - scoreText->getLocalBounds().size.x) * 0.5f), 140.0f});
 
-  pressStartText.emplace(titleFont, "Presione ENTER para reintentar", 36);
+  pressStartText.emplace(pixelFont, "Presione ENTER para reintentar", 20);
   pressStartText->setFillColor(sf::Color::White);
-  pressStartText->setPosition({(576.0f - pressStartText->getLocalBounds().size.x) / 2.0f, 215.0f});
+  pressStartText->setOutlineColor(sf::Color::Black);
+  pressStartText->setOutlineThickness(1.5f);
+  pressStartText->setPosition({std::floor((576.0f - pressStartText->getLocalBounds().size.x) * 0.5f), 205.0f});
 
-  returnMenuText.emplace(titleFont, "Presione ESC para volver al menu", 32);
-  returnMenuText->setFillColor(sf::Color(210, 220, 205));
-  returnMenuText->setPosition({(576.0f - returnMenuText->getLocalBounds().size.x) / 2.0f, 262.0f});
+  returnMenuText.emplace(pixelFont, "Presione ESC para volver al menu", 19);
+  returnMenuText->setFillColor(sf::Color(215, 228, 210));
+  returnMenuText->setOutlineColor(sf::Color::Black);
+  returnMenuText->setOutlineThickness(1.5f);
+  returnMenuText->setPosition({std::floor((576.0f - returnMenuText->getLocalBounds().size.x) * 0.5f), 248.0f});
 
   prevConfirm = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Enter);
   prevCancel = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Escape);

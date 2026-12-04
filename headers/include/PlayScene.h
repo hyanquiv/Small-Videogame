@@ -92,7 +92,6 @@ class PlayScene : public BaseScene
 
   // Recursos compartidos / HUD / audio
   const sf::Texture *dustTexture = nullptr;
-  const sf::Font *caveFontRef = nullptr;
   const sf::Font *pixelFontRef = nullptr;
   std::optional<sf::Text> scoreText;
   std::optional<sf::Text> bossNameText;
