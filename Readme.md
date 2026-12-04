@@ -1,6 +1,21 @@
 # Swamp Escape
 
-Videojuego arcade 2D de acción y plataformas desarrollado en **C++17** y **SFML 3.0**.
+Videojuego arcade 2D de acción y plataformas desarrollado en **C++17** y **SFML 3.0** (proyecto académico modernizado).
+
+## Características
+
+- **3 personajes jugables** (*Woodcutter*, *GraveRobber* y *SteamMan*), cada uno con estadísticas propias y récord persistente en `highscore.dat`.
+- **Combate estilo Souls:** combos de 3 golpes, *Parry* con desvío de proyectiles (`x2` puntos por *Parry Kill*), *Dodge Roll* con i-frames y estamina.
+- **Nivel de scroll lateral con parallax:** plataformas *one-way*, cajas destructibles, sub-jefe **Battle Turtle** y batalla final contra **Centipede**.
+- **Audio integrado:** música `.wav` y efectos de sonido sintetizados proceduralmente.
+
+## Controles
+
+- `A` / `D` o `←` / `→`: Moverse
+- `W` / `Espacio` / `↑`: Saltar (`S` / `↓`: bajar de plataformas)
+- `J`: Combo de 3 golpes / *Parry* y desvío
+- `Shift` / `K`: Rodar (*Dodge Roll*)
+- `Esc` / `P`: Pausar
 
 ## Requisitos
 
