@@ -3,6 +3,7 @@
 #include "../headers/include/Game.h"
 #include "../headers/include/Global.h"
 #include "../headers/include/ResourceManager.h"
+#include "../headers/include/SoundManager.h"
 #include <iostream>
 #include <memory>
 #include <string>
@@ -145,8 +146,14 @@ void MenuScene::update(float /*elapsed*/)
 
   if (state == MenuState::Records)
   {
-    if (confirmPressed || cancelPressed)
+    if (confirmPressed)
     {
+      SoundManager::play(SoundId::MenuConfirm, 62.0f);
+      state = MenuState::Main;
+    }
+    else if (cancelPressed)
+    {
+      SoundManager::play(SoundId::MenuSelect, 55.0f, 0.85f);
       state = MenuState::Main;
     }
     return;
@@ -156,15 +163,18 @@ void MenuScene::update(float /*elapsed*/)
   {
     selectedIndex = (selectedIndex + 2) % 3;
     refreshButtonTextures();
+    SoundManager::play(SoundId::MenuSelect, 55.0f);
   }
   else if (downPressed)
   {
     selectedIndex = (selectedIndex + 1) % 3;
     refreshButtonTextures();
+    SoundManager::play(SoundId::MenuSelect, 55.0f);
   }
 
   if (confirmPressed)
   {
+    SoundManager::play(SoundId::MenuConfirm, 64.0f);
     if (selectedIndex == 0)
     {
       Game::getInstance().switchScene(std::make_unique<CharacterSelectScene>());

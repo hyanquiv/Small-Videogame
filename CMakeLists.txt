@@ -50,6 +50,7 @@ add_executable(JungleArcade
   src/MenuScene.cpp
   src/PlayScene.cpp
   src/ResourceManager.cpp
+  src/SoundManager.cpp
   src/Terrain.cpp
 )
 

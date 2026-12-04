@@ -1,5 +1,6 @@
 #include "../headers/include/Character.h"
 #include "../headers/include/ResourceManager.h"
+#include "../headers/include/SoundManager.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -145,6 +146,11 @@ bool Character::startComboAttack(int step)
   charAnim.updateAnim(0.0f, faceR, true, false);
   spChar->setTextureRect(charAnim.uvRect);
 
+  // Sonido de corte (mas grave y potente en el remate attack3)
+  const float slashPitch = (clampedStep == 3) ? 0.78f : (clampedStep == 2 ? 0.96f : 1.04f);
+  const float slashVol = (clampedStep == 3) ? 80.0f : 66.0f;
+  SoundManager::play(SoundId::Slash, slashVol, slashPitch);
+
   if (config->hasSteamEffect)
   {
     const sf::Vector2f center = getCenter();
@@ -189,6 +195,7 @@ void Character::startDodgeRoll(float inputMoveDir)
 
   const sf::FloatRect hb = getHitbox();
   spawnRollDust({hb.position.x + hb.size.x * 0.5f, hb.position.y + hb.size.y - 3.0f}, 1.35f);
+  SoundManager::play(SoundId::Roll, 68.0f);
 }
 
 void Character::spawnSteamPuff(const sf::Vector2f &pos, const sf::Vector2f &vel, float scale)
@@ -304,6 +311,7 @@ bool Character::takeDamage(int amount)
     spChar->setTextureRect(charAnim.uvRect);
   }
 
+  SoundManager::play(SoundId::Hurt, 78.0f, hp > 0 ? 1.0f : 0.80f);
   return true;
 }
 

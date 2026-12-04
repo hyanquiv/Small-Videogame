@@ -4,6 +4,7 @@
 #include "../headers/include/MenuScene.h"
 #include "../headers/include/PlayScene.h"
 #include "../headers/include/ResourceManager.h"
+#include "../headers/include/SoundManager.h"
 #include <algorithm>
 #include <iostream>
 #include <memory>
@@ -245,20 +246,24 @@ void CharacterSelectScene::update(float elapsed)
   {
     selectedIndex = (selectedIndex + 2) % 3;
     applySelectionStyles(true);
+    SoundManager::play(SoundId::MenuSelect, 55.0f);
   }
   else if (rightPressed)
   {
     selectedIndex = (selectedIndex + 1) % 3;
     applySelectionStyles(true);
+    SoundManager::play(SoundId::MenuSelect, 55.0f);
   }
 
   if (confirmPressed)
   {
+    SoundManager::play(SoundId::MenuConfirm, 65.0f);
     Global::selectedCharacter = slots[static_cast<std::size_t>(selectedIndex)].type;
     Game::getInstance().switchScene(std::make_unique<PlayScene>());
   }
   else if (cancelPressed)
   {
+    SoundManager::play(SoundId::MenuSelect, 55.0f, 0.85f);
     Game::getInstance().switchScene(std::make_unique<MenuScene>());
   }
 }

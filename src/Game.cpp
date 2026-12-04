@@ -1,5 +1,6 @@
 #include "../headers/include/Game.h"
 #include "../headers/include/ResourceManager.h"
+#include "../headers/include/SoundManager.h"
 #include <algorithm>
 #include <iostream>
 #include <optional>
@@ -60,6 +61,7 @@ void Game::run()
   // Libera escenas, audio y cache de recursos antes de cerrar el contexto SFML
   nextScene.reset();
   currentScene.reset();
+  SoundManager::getInstance().shutdown();
   ResourceManager::getInstance().clear();
   if (window.isOpen())
     window.close();

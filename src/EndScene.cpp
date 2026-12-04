@@ -4,6 +4,7 @@
 #include "../headers/include/MenuScene.h"
 #include "../headers/include/PlayScene.h"
 #include "../headers/include/ResourceManager.h"
+#include "../headers/include/SoundManager.h"
 #include <memory>
 #include <sstream>
 #include <SFML/Window/Keyboard.hpp>
@@ -56,10 +57,12 @@ void EndScene::update(float /*elapsed*/)
 
   if (confirmPressed)
   {
+    SoundManager::play(SoundId::MenuConfirm, 65.0f);
     Game::getInstance().switchScene(std::make_unique<PlayScene>());
   }
   else if (cancelPressed)
   {
+    SoundManager::play(SoundId::MenuSelect, 55.0f, 0.85f);
     Game::getInstance().switchScene(std::make_unique<MenuScene>());
   }
 }

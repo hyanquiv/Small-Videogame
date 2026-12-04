@@ -8,7 +8,7 @@ Tras la modernización y las Fases 1, 2 y 3, el proyecto cuenta con:
 - **Lenguaje:** C++17 (`CMAKE_CXX_STANDARD 17`, sin extensiones propietarias, compilación limpia con `-Wall -Wextra`).
 - **Motor multimedia:** **SFML 3.0** (`SFML::Graphics`, `SFML::Window`, `SFML::System`, `SFML::Audio`).
 - **Sistema de compilación:** **CMake** (`CMakeLists.txt`), con detección automática de SFML 3 (`find_package`) y respaldo automático con `FetchContent` (`SFML 3.0.0`).
-- **Arquitectura y jugabilidad:** Gestión de memoria con `std::unique_ptr`, caché centralizada (`ResourceManager`), menú visual *Swamp Escape* con música y récords persistentes (`./highscore.dat`), selección de personaje jugable (`Woodcutter`, `GraveRobber`, `SteamMan`), escenario expandido de `2304x324` con scroll lateral (`sf::View`), parallax de 5 capas, 7 plataformas one-way (`Terrain`/`Collider`), cajas destructibles y santuario animado (`Chest`/`Rune`), combate estilo **Souls** (combos encadenados de 3 golpes `attack1`–`attack3`, **Parry por prioridad de golpe**, **Dodge Roll** con `LShift`/`K` e i-frames, estamina y curación por baja), *screen shake* y *hit-stop*, enemigos con preparación legible (`Vulture`, `Hyena`, `Scorpio`, `Mummy`) y jefe de pantano (`Battle turtle`) cada 120 puntos.
+- **Arquitectura y jugabilidad:** Gestión de memoria con `std::unique_ptr`, caché centralizada (`ResourceManager`), sintetizador procedural de efectos de sonido (`SoundManager` en PCM 16-bit mono a `44100 Hz` con pool de 8 canales `sf::Sound`), menú visual *Swamp Escape* con música y récords persistentes (`./highscore.dat`), selección de personaje jugable (`Woodcutter`, `GraveRobber`, `SteamMan`), escenario expandido de `2304x324` con scroll lateral (`sf::View`), parallax de 5 capas, 7 plataformas one-way (`Terrain`/`Collider`), cajas destructibles y santuario animado (`Chest`/`Rune`), combate estilo **Souls** (combos encadenados de 3 golpes `attack1`–`attack3`, **Parry por prioridad de golpe**, **Dodge Roll** con `LShift`/`K` e i-frames, estamina y curación por baja), *screen shake* y *hit-stop*, enemigos con preparación legible (`Vulture`, `Hyena`, `Scorpio`, `Mummy`) y jefe de pantano (`Battle turtle`) cada 120 puntos.
 
 ---
 
@@ -34,6 +34,7 @@ Small-Videogame/
 │   ├── MenuScene.h          # Menú visual "Swamp Escape" (Play -> CharacterSelectScene, Records, Exit, MenuBGM.wav)
 │   ├── PlayScene.h          # Nivel 2304x324 con scroll lateral, Parry por prioridad, cajas/cofre, parallax, shake y HUD estamina/vidas
 │   ├── ResourceManager.h    # Caché centralizada de sf::Texture y sf::Font con validación y std::runtime_error
+│   ├── SoundManager.h       # Síntesis procedural de 8 SFX (44100 Hz PCM 16-bit mono) y pool rotativo de 8 sf::Sound
 │   └── Terrain.h            # Generador de suelo y plataformas con tiles 32x32 vía ResourceManager y Collider
 ├── src/                     # Implementaciones (.cpp) compiladas como unidades independientes (todas activas)
 │   ├── Animation.cpp
@@ -48,6 +49,7 @@ Small-Videogame/
 │   ├── MenuScene.cpp
 │   ├── PlayScene.cpp
 │   ├── ResourceManager.cpp
+│   ├── SoundManager.cpp
 │   └── Terrain.cpp
 └── assets/                  # Sprites, menú, efectos, fuentes (.ttf), tilesets, enemigos, jefes y música (.wav)
 ```
@@ -118,9 +120,11 @@ Small-Videogame/
   - **Parry por prioridad de golpe:** `PlayScene` evalúa la hitbox de ataque del jugador antes que el daño enemigo; al chocar simultáneamente con un enemigo en fase amenazante, anula daño (`0.25 s` de inmunidad frente a ese enemigo), aturde al enemigo (`Enemy::applyParryStun()`, `0.65 s`), reembolsa `+20` de estamina, activa *hit-stop* (`0.04 s`) + *screen shake* (`6.5f`), destello blanco/dorado y texto `"PARRY!"`.
   - **Dodge Roll (`LShift` / `K`), Estamina y Curación (*Rally*):** `Character` incorpora esquiva (`0.32 s`, cooldown `0.55 s`, `360 px/s`, i-frames atravesando enemigos, cancelación responsiva y rastro de polvo), estamina (`100`, regeneración `28/s` tras `0.45 s`, coste `30` rodar / `20` atacar, barra verde pixel art en HUD) y curación `+1 HP` con destello verde al derrotar enemigos.
   - **Nivel con scroll lateral (`2304x324`):** Cámara `worldView` con seguimiento suave (`[288, 2016]`), parallax de 5 capas, 7 plataformas elevadas, props completos (`Willows`, `Trees`, `Bushes`, `Fence`, `Pointers`), 6 cajas destructibles (`Boxes/1`–`3`), santuario animado (`Chest.png` + `Rune.png`) y enemigos (`Hyena`, `Scorpio`, `Mummy`, `Vulture`) con preparación (*telegraph*) legible repartidos en las 4 zonas.
+- **Audio Procedural (`SoundManager`):**
+  - Sintetiza 8 `sf::SoundBuffer` en memoria (PCM 16-bit mono a `44100 Hz`, `{sf::SoundChannel::Mono}`) durante el arranque en `main.cpp`, con pool rotativo de 8 canales `sf::Sound`, variación aleatoria de tono (`0.95`–`1.05`) y cierre ordenado en `Game::run()` (`SoundManager::shutdown()`).
+  - Efectos integrados: `Parry` (choque metálico resonante `1480 Hz`/`2210 Hz` + transitorio de `15 ms`), `Slash` (barrido descendente `420 -> 110 Hz`, tono más grave en `attack3`), `Hit` (golpe seco `140 -> 45 Hz` en enemigos y cajas), `Roll` (whoosh filtrado de `0.18 s`), `Heal` (arpegio `Do5-Mi5-Sol5` en curación rally y santuario), `Hurt` (diente de sierra `190 -> 65 Hz` distorsionado), y blips UI `MenuSelect` (`660 Hz`) / `MenuConfirm` (`880 Hz`).
 
 ### 4.5 Oportunidades de Mejora Futura
-- **Efectos de sonido (SFX):** Añadir `sf::SoundBuffer` en `ResourceManager` para salto, golpe de hacha, daño, derrota de enemigo y aparición de jefe.
 - **Proyectiles y variedad de jefes:** Reutilizar `Bullet1.png`–`Bullet4.png` de `Battle turtle` para ataques a distancia o alternar jefes con `1 Centipede/` y `3 Big bloated/`.
 
 ---

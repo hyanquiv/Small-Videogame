@@ -2,6 +2,7 @@
 #include "../headers/include/EndScene.h"
 #include "../headers/include/Game.h"
 #include "../headers/include/ResourceManager.h"
+#include "../headers/include/SoundManager.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -609,6 +610,7 @@ void PlayScene::update(float elapsed)
             // Curacion al matar (Rally / Lifesteal): +1 HP hasta maxHP + destello verde
             if (player->heal(1))
             {
+              SoundManager::play(SoundId::Heal, 66.0f);
               spawnFloatingText("+1 HP", {playerCenter.x, playerBox.position.y - 14.0f}, sf::Color(115, 255, 135), 13, 0.80f);
             }
           }
@@ -617,12 +619,17 @@ void PlayScene::update(float elapsed)
 
       if (triggeredParry)
       {
+        SoundManager::play(SoundId::Parry, 86.0f);
         triggerScreenShake(6.5f, 0.16f);
         hitStopTimer = std::max(hitStopTimer, 0.040f);
         showComboBanner("PARRY! +20 STA", sf::Color(255, 235, 95), 16, 1.25f);
       }
       else if (landedNormalHit)
       {
+        SoundManager::play(
+            SoundId::Hit,
+            comboStep == 3 ? 82.0f : 70.0f,
+            comboStep == 3 ? 0.84f : 1.0f);
         if (comboStep == 3)
         {
           triggerScreenShake(7.0f, 0.18f);
@@ -662,6 +669,7 @@ void PlayScene::update(float elapsed)
               crate.hitbox.position.y + crate.hitbox.size.y * 0.5f};
           spawnDustEffect(crateCenter, 1.85f, sf::Color(235, 195, 130));
           spawnFloatingText("+25 STA", {crateCenter.x, crateCenter.y - 18.0f}, sf::Color(115, 240, 145), 12, 0.75f);
+          SoundManager::play(SoundId::Hit, 64.0f, 1.12f);
           triggerScreenShake(2.2f, 0.07f);
         }
       }
@@ -677,6 +685,7 @@ void PlayScene::update(float elapsed)
       {
         shrineClaimed = true;
         player->healFull();
+        SoundManager::play(SoundId::Heal, 82.0f, 1.12f);
         score += 150.0f;
         const sf::Vector2f shrineCenter{
             shrineHitbox.position.x + shrineHitbox.size.x * 0.5f,
