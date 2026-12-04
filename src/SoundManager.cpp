@@ -1,4 +1,5 @@
 #include "../headers/include/SoundManager.h"
+#include "../headers/include/Global.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -102,6 +103,11 @@ void SoundManager::playSound(SoundId id, float volume, float basePitch)
   if (index >= soundCount || channels.empty())
     return;
 
+  const float effectiveScale = Global::getEffectiveVolume() / 100.0f;
+  const float scaledVolume = std::clamp(volume * effectiveScale, 0.0f, 100.0f);
+  if (scaledVolume <= 0.0f)
+    return;
+
   // Busca un canal libre; si todos estan ocupados, rota el mas antiguo
   std::size_t chosen = nextChannel;
   for (std::size_t offset = 0; offset < channels.size(); ++offset)
@@ -119,7 +125,7 @@ void SoundManager::playSound(SoundId id, float volume, float basePitch)
   sf::Sound &sound = channels[chosen];
   sound.stop();
   sound.setBuffer(buffers[index]);
-  sound.setVolume(std::clamp(volume, 0.0f, 100.0f));
+  sound.setVolume(scaledVolume);
   sound.setPitch(std::max(0.25f, basePitch * pitchJitter(rng)));
   sound.play();
 }

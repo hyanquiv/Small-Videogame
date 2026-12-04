@@ -30,9 +30,9 @@ Small-Videogame/
 │   ├── Enemy.h              # Enemigos data-driven (Vulture, Hyena, Scorpio, Mummy, BattleTurtle), telegraph, attackHitbox y stun
 │   ├── Entity.h             # Interfaz base abstracta de entidades
 │   ├── Game.h               # Singleton Meyers y game loop (60 FPS, dt acotado, quit(), limpieza de ResourceManager)
-│   ├── Global.h             # Estado global (highScore persistente en ./highscore.dat y selectedCharacter)
+│   ├── Global.h             # Estado global (highScore en ./highscore.dat, selectedCharacter, masterVolume e isMuted)
 │   ├── MenuScene.h          # Menú visual "Swamp Escape" (Play -> CharacterSelectScene, Records, Exit, MenuBGM.wav)
-│   ├── PlayScene.h          # Nivel 2304x324 con scroll lateral, Parry por prioridad, cajas/cofre, parallax, shake y HUD estamina/vidas
+│   ├── PlayScene.h          # Nivel 2304x324 con scroll lateral, pausa (Esc/P), Parry, cajas/cofre, parallax, shake y HUD
 │   ├── ResourceManager.h    # Caché centralizada de sf::Texture y sf::Font con validación y std::runtime_error
 │   ├── SoundManager.h       # Síntesis procedural de 8 SFX (44100 Hz PCM 16-bit mono) y pool rotativo de 8 sf::Sound
 │   └── Terrain.h            # Generador de suelo y plataformas con tiles 32x32 vía ResourceManager y Collider
@@ -120,9 +120,13 @@ Small-Videogame/
   - **Parry por prioridad de golpe:** `PlayScene` evalúa la hitbox de ataque del jugador antes que el daño enemigo; al chocar simultáneamente con un enemigo en fase amenazante, anula daño (`0.25 s` de inmunidad frente a ese enemigo), aturde al enemigo (`Enemy::applyParryStun()`, `0.65 s`), reembolsa `+20` de estamina, activa *hit-stop* (`0.04 s`) + *screen shake* (`6.5f`), destello blanco/dorado y texto `"PARRY!"`.
   - **Dodge Roll (`LShift` / `K`), Estamina y Curación (*Rally*):** `Character` incorpora esquiva (`0.32 s`, cooldown `0.55 s`, `360 px/s`, i-frames atravesando enemigos, cancelación responsiva y rastro de polvo), estamina (`100`, regeneración `28/s` tras `0.45 s`, coste `30` rodar / `20` atacar, barra verde pixel art en HUD) y curación `+1 HP` con destello verde al derrotar enemigos.
   - **Nivel con scroll lateral (`2304x324`):** Cámara `worldView` con seguimiento suave (`[288, 2016]`), parallax de 5 capas, 7 plataformas elevadas, props completos (`Willows`, `Trees`, `Bushes`, `Fence`, `Pointers`), 6 cajas destructibles (`Boxes/1`–`3`), santuario animado (`Chest.png` + `Rune.png`) y enemigos (`Hyena`, `Scorpio`, `Mummy`, `Vulture`) con preparación (*telegraph*) legible repartidos en las 4 zonas.
-- **Audio Procedural (`SoundManager`):**
-  - Sintetiza 8 `sf::SoundBuffer` en memoria (PCM 16-bit mono a `44100 Hz`, `{sf::SoundChannel::Mono}`) durante el arranque en `main.cpp`, con pool rotativo de 8 canales `sf::Sound`, variación aleatoria de tono (`0.95`–`1.05`) y cierre ordenado en `Game::run()` (`SoundManager::shutdown()`).
+- **Audio Procedural (`SoundManager`) y Control de Volumen Global (`Global`):**
+  - `Global::masterVolume` (`80.0f` por defecto, `0–100`), `Global::isMuted` y `Global::getEffectiveVolume()` gobiernan de forma unificada el volumen de todos los SFX (`SoundManager::play()`) y de la música (`MenuScene::bgm`, `CharacterSelectScene::bgm`, `PlayScene::bgm`).
+  - `SoundManager` sintetiza 8 `sf::SoundBuffer` en memoria (PCM 16-bit mono a `44100 Hz`, `{sf::SoundChannel::Mono}`) durante el arranque en `main.cpp`, con pool rotativo de 8 canales `sf::Sound`, variación aleatoria de tono (`0.95`–`1.05`) y cierre ordenado en `Game::run()` (`SoundManager::shutdown()`).
   - Efectos integrados: `Parry` (choque metálico resonante `1480 Hz`/`2210 Hz` + transitorio de `15 ms`), `Slash` (barrido descendente `420 -> 110 Hz`, tono más grave en `attack3`), `Hit` (golpe seco `140 -> 45 Hz` en enemigos y cajas), `Roll` (whoosh filtrado de `0.18 s`), `Heal` (arpegio `Do5-Mi5-Sol5` en curación rally y santuario), `Hurt` (diente de sierra `190 -> 65 Hz` distorsionado), y blips UI `MenuSelect` (`660 Hz`) / `MenuConfirm` (`880 Hz`).
+- **Menú de Pausa en `PlayScene` (`isPaused`):**
+  - Activación por flanco con `Escape` o `P` (mientras el jugador vive): congela la simulación completa (física, enemigos, temporizadores, cámara/shake y puntuación) y pausa/reanuda `PlayScene::bgm`.
+  - Overlay pixel art fijo (`window.getDefaultView()`) con velo oscuro, panel de doble borde, título `"PAUSA"` y 4 opciones navegables con `W`/`S` o `Arriba`/`Abajo`: **Continuar**, **Volumen / Mutear** (`A`/`D` o `Izq`/`Der` en pasos de `10%`, `Enter`/`M` para silenciar con barra visual de 10 segmentos), **Reiniciar** (`PlayScene` manteniendo personaje) y **Volver al Menú** (`MenuScene`).
 
 ### 4.5 Oportunidades de Mejora Futura
 - **Proyectiles y variedad de jefes:** Reutilizar `Bullet1.png`–`Bullet4.png` de `Battle turtle` para ataques a distancia o alternar jefes con `1 Centipede/` y `3 Big bloated/`.

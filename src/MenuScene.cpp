@@ -91,6 +91,7 @@ MenuScene::MenuScene()
   else
   {
     bgm.setLooping(true);
+    bgm.setVolume(Global::getEffectiveVolume());
     bgm.play();
   }
 

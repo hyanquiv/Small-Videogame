@@ -1,6 +1,7 @@
 #include "../headers/include/PlayScene.h"
 #include "../headers/include/EndScene.h"
 #include "../headers/include/Game.h"
+#include "../headers/include/MenuScene.h"
 #include "../headers/include/ResourceManager.h"
 #include "../headers/include/SoundManager.h"
 #include <algorithm>
@@ -13,6 +14,7 @@
 #include <sstream>
 #include <utility>
 #include <SFML/Graphics/RectangleShape.hpp>
+#include <SFML/Window/Keyboard.hpp>
 
 namespace
 {
@@ -35,8 +37,8 @@ PlayScene::PlayScene()
 
   dustTexture = &rm.getTexture("./assets/characters/4 Effects/Run_dust_8x38.png");
 
-  const sf::Font &scoreFont = rm.getFont("./assets/font/Cave-Story.ttf");
-  scoreText.emplace(scoreFont, "PUNTAJE: 0", 28);
+  caveFontRef = &rm.getFont("./assets/font/Cave-Story.ttf");
+  scoreText.emplace(*caveFontRef, "PUNTAJE: 0", 28);
   scoreText->setFillColor(sf::Color::White);
   scoreText->setOutlineColor(sf::Color::Black);
   scoreText->setOutlineThickness(1.5f);
@@ -76,8 +78,12 @@ PlayScene::PlayScene()
   else
   {
     bgm.setLooping(true);
+    bgm.setVolume(Global::getEffectiveVolume());
     bgm.play();
   }
+
+  prevPauseKey = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Escape) ||
+                 sf::Keyboard::isKeyPressed(sf::Keyboard::Key::P);
 }
 
 PlayScene::~PlayScene()
@@ -409,8 +415,150 @@ void PlayScene::showComboBanner(const std::string &label,
   comboHudTimer = duration;
 }
 
+void PlayScene::enterPause()
+{
+  isPaused = true;
+  pauseSelectedIndex = 0;
+
+  if (bgm.getStatus() == sf::SoundSource::Status::Playing)
+    bgm.pause();
+
+  SoundManager::play(SoundId::MenuSelect, 60.0f);
+
+  // Captura el estado actual de teclas para evitar pulsaciones arrastradas desde el combate
+  prevPauseUp = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up) ||
+                sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W);
+  prevPauseDown = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down) ||
+                  sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S);
+  prevPauseLeft = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left) ||
+                  sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A);
+  prevPauseRight = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right) ||
+                   sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D);
+  prevPauseConfirm = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Enter);
+  prevPauseMute = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::M);
+}
+
+void PlayScene::resumeFromPause()
+{
+  isPaused = false;
+  bgm.setVolume(Global::getEffectiveVolume());
+  if (bgm.getStatus() == sf::SoundSource::Status::Paused)
+    bgm.play();
+
+  SoundManager::play(SoundId::MenuConfirm, 60.0f);
+}
+
+void PlayScene::updatePauseMenu()
+{
+  const bool upNow = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up) ||
+                     sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W);
+  const bool downNow = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down) ||
+                       sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S);
+  const bool leftNow = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left) ||
+                       sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A);
+  const bool rightNow = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right) ||
+                        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D);
+  const bool confirmNow = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Enter);
+  const bool muteNow = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::M);
+
+  const bool upPressed = upNow && !prevPauseUp;
+  const bool downPressed = downNow && !prevPauseDown;
+  const bool leftPressed = leftNow && !prevPauseLeft;
+  const bool rightPressed = rightNow && !prevPauseRight;
+  const bool confirmPressed = confirmNow && !prevPauseConfirm;
+  const bool mutePressed = muteNow && !prevPauseMute;
+
+  prevPauseUp = upNow;
+  prevPauseDown = downNow;
+  prevPauseLeft = leftNow;
+  prevPauseRight = rightNow;
+  prevPauseConfirm = confirmNow;
+  prevPauseMute = muteNow;
+
+  if (upPressed)
+  {
+    pauseSelectedIndex = (pauseSelectedIndex + 3) % 4;
+    SoundManager::play(SoundId::MenuSelect, 55.0f);
+  }
+  else if (downPressed)
+  {
+    pauseSelectedIndex = (pauseSelectedIndex + 1) % 4;
+    SoundManager::play(SoundId::MenuSelect, 55.0f);
+  }
+
+  if (mutePressed)
+  {
+    Global::toggleMute();
+    bgm.setVolume(Global::getEffectiveVolume());
+    SoundManager::play(SoundId::MenuConfirm, 60.0f);
+  }
+
+  if (pauseSelectedIndex == 1)
+  {
+    if (leftPressed)
+    {
+      Global::adjustMasterVolume(-10.0f);
+      bgm.setVolume(Global::getEffectiveVolume());
+      SoundManager::play(SoundId::MenuSelect, 60.0f, 0.92f);
+    }
+    else if (rightPressed)
+    {
+      Global::adjustMasterVolume(10.0f);
+      bgm.setVolume(Global::getEffectiveVolume());
+      SoundManager::play(SoundId::MenuSelect, 60.0f, 1.08f);
+    }
+  }
+
+  if (confirmPressed)
+  {
+    if (pauseSelectedIndex == 0)
+    {
+      resumeFromPause();
+    }
+    else if (pauseSelectedIndex == 1)
+    {
+      Global::toggleMute();
+      bgm.setVolume(Global::getEffectiveVolume());
+      SoundManager::play(SoundId::MenuConfirm, 60.0f);
+    }
+    else if (pauseSelectedIndex == 2)
+    {
+      SoundManager::play(SoundId::MenuConfirm, 65.0f);
+      bgm.stop();
+      Game::getInstance().switchScene(std::make_unique<PlayScene>());
+    }
+    else if (pauseSelectedIndex == 3)
+    {
+      SoundManager::play(SoundId::MenuConfirm, 65.0f);
+      bgm.stop();
+      Game::getInstance().switchScene(std::make_unique<MenuScene>());
+    }
+  }
+}
+
 void PlayScene::update(float elapsed)
 {
+  // Alternar pausa con Escape o P (por flanco de subida, solo mientras el jugador vive)
+  const bool pauseKeyNow = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Escape) ||
+                           sf::Keyboard::isKeyPressed(sf::Keyboard::Key::P);
+  const bool justPressedPause = pauseKeyNow && !prevPauseKey;
+  prevPauseKey = pauseKeyNow;
+
+  if (justPressedPause && player != nullptr && !player->isDead())
+  {
+    if (!isPaused)
+      enterPause();
+    else
+      resumeFromPause();
+    return;
+  }
+
+  if (isPaused)
+  {
+    updatePauseMenu();
+    return;
+  }
+
   // Camara, screen shake y textos siempre avanzan en tiempo real
   updateCamera(elapsed);
 
@@ -947,6 +1095,162 @@ void PlayScene::drawBossHud(sf::RenderWindow &window) const
   }
 }
 
+void PlayScene::drawPauseOverlay(sf::RenderWindow &window) const
+{
+  // Velo oscuro semitransparente sobre toda la ventana (576x324)
+  sf::RectangleShape veil({windowWidth, windowHeight});
+  veil.setFillColor(sf::Color(10, 14, 12, 185));
+  window.draw(veil);
+
+  // Panel centrado estilo pixel art con borde doble (coordenadas enteras)
+  constexpr float panelX = 96.0f;
+  constexpr float panelY = 42.0f;
+  constexpr float panelW = 384.0f;
+  constexpr float panelH = 224.0f;
+
+  sf::RectangleShape outerDark({panelW + 8.0f, panelH + 8.0f});
+  outerDark.setPosition({panelX - 4.0f, panelY - 4.0f});
+  outerDark.setFillColor(sf::Color(14, 10, 16, 248));
+  window.draw(outerDark);
+
+  sf::RectangleShape outerGold({panelW + 4.0f, panelH + 4.0f});
+  outerGold.setPosition({panelX - 2.0f, panelY - 2.0f});
+  outerGold.setFillColor(sf::Color(175, 205, 95));
+  window.draw(outerGold);
+
+  sf::RectangleShape innerDark({panelW, panelH});
+  innerDark.setPosition({panelX, panelY});
+  innerDark.setFillColor(sf::Color(18, 14, 20, 248));
+  window.draw(innerDark);
+
+  sf::RectangleShape panelBg({panelW - 4.0f, panelH - 4.0f});
+  panelBg.setPosition({panelX + 2.0f, panelY + 2.0f});
+  panelBg.setFillColor(sf::Color(20, 30, 24, 244));
+  window.draw(panelBg);
+
+  // Remaches pixel art en las 4 esquinas interiores
+  constexpr std::array<sf::Vector2f, 4> corners = {
+      sf::Vector2f{panelX + 6.0f, panelY + 6.0f},
+      sf::Vector2f{panelX + panelW - 10.0f, panelY + 6.0f},
+      sf::Vector2f{panelX + 6.0f, panelY + panelH - 10.0f},
+      sf::Vector2f{panelX + panelW - 10.0f, panelY + panelH - 10.0f}};
+  sf::RectangleShape rivet({4.0f, 4.0f});
+  rivet.setFillColor(sf::Color(135, 165, 80));
+  for (const auto &c : corners)
+  {
+    rivet.setPosition(c);
+    window.draw(rivet);
+  }
+
+  // Titulo "PAUSA"
+  if (caveFontRef != nullptr)
+  {
+    sf::Text title(*caveFontRef, "PAUSA", 44);
+    title.setFillColor(sf::Color(255, 225, 70));
+    title.setOutlineColor(sf::Color::Black);
+    title.setOutlineThickness(1.5f);
+    title.setPosition({std::floor((windowWidth - title.getLocalBounds().size.x) * 0.5f), panelY + 2.0f});
+    window.draw(title);
+  }
+
+  // Divisor horizontal pixel art bajo el titulo
+  sf::RectangleShape divider({panelW - 40.0f, 2.0f});
+  divider.setPosition({panelX + 20.0f, panelY + 56.0f});
+  divider.setFillColor(sf::Color(110, 140, 75, 210));
+  window.draw(divider);
+
+  if (pixelFontRef == nullptr)
+    return;
+
+  // Etiquetas de las 4 opciones
+  const int volPercent = static_cast<int>(std::lround(Global::masterVolume));
+  const bool muted = Global::isMuted || volPercent <= 0;
+  const std::string volumeLabel = Global::isMuted
+      ? "VOLUMEN: SILENCIADO"
+      : ("VOLUMEN: < " + std::to_string(volPercent) + "% >");
+
+  const std::array<std::string, 4> labels = {
+      "CONTINUAR",
+      volumeLabel,
+      "REINICIAR",
+      "VOLVER AL MENU"};
+
+  constexpr float rowStartY = panelY + 70.0f;
+  constexpr float rowStepY = 34.0f;
+
+  for (int i = 0; i < 4; ++i)
+  {
+    const bool selected = (i == pauseSelectedIndex);
+    const float rowY = rowStartY + static_cast<float>(i) * rowStepY;
+
+    if (selected)
+    {
+      sf::RectangleShape rowHighlight({panelW - 28.0f, 26.0f});
+      rowHighlight.setPosition({panelX + 14.0f, rowY - 3.0f});
+      rowHighlight.setFillColor(sf::Color(42, 68, 46, 205));
+      rowHighlight.setOutlineThickness(1.0f);
+      rowHighlight.setOutlineColor(sf::Color(185, 215, 100, 210));
+      window.draw(rowHighlight);
+    }
+
+    const std::string display = (selected ? "> " : "  ") + labels[static_cast<std::size_t>(i)];
+    sf::Text opt(*pixelFontRef, display, 14);
+    opt.setOutlineColor(sf::Color::Black);
+    opt.setOutlineThickness(1.0f);
+    if (selected)
+    {
+      opt.setFillColor((i == 1 && Global::isMuted) ? sf::Color(255, 140, 110) : sf::Color(255, 230, 80));
+    }
+    else
+    {
+      opt.setFillColor((i == 1 && Global::isMuted) ? sf::Color(190, 110, 105) : sf::Color(205, 220, 205));
+    }
+    opt.setPosition({panelX + 24.0f, rowY + 1.0f});
+    window.draw(opt);
+
+    // Barra visual pixel art de volumen (10 segmentos) junto a la opcion de audio
+    if (i == 1)
+    {
+      constexpr int segments = 10;
+      constexpr float segW = 6.0f;
+      constexpr float segH = 10.0f;
+      constexpr float segGap = 2.0f;
+      constexpr float barTotalW = segments * segW + (segments - 1) * segGap;
+      const float barX = panelX + panelW - 24.0f - barTotalW;
+      const float barY = rowY + 5.0f;
+
+      sf::RectangleShape barFrame({barTotalW + 4.0f, segH + 4.0f});
+      barFrame.setPosition({barX - 2.0f, barY - 2.0f});
+      barFrame.setFillColor(sf::Color(16, 12, 18, 240));
+      window.draw(barFrame);
+
+      const int filledSegments = muted ? 0 : std::clamp(volPercent / 10, 0, segments);
+      sf::RectangleShape seg({segW, segH});
+      for (int s = 0; s < segments; ++s)
+      {
+        seg.setPosition({barX + static_cast<float>(s) * (segW + segGap), barY});
+        if (s < filledSegments)
+        {
+          seg.setFillColor(selected ? sf::Color(105, 230, 120) : sf::Color(60, 190, 95));
+        }
+        else
+        {
+          seg.setFillColor(sf::Color(46, 52, 48, 225));
+        }
+        window.draw(seg);
+      }
+    }
+  }
+
+  // Pie breve con controles de navegacion del menu de pausa
+  sf::Text hint(*pixelFontRef, "ARRIBA/ABAJO: Mover   IZQ/DER: Volumen   ENTER: Elegir   M: Mutear", 11);
+  hint.setFillColor(sf::Color(215, 230, 210));
+  hint.setOutlineColor(sf::Color::Black);
+  hint.setOutlineThickness(1.0f);
+  hint.setPosition({std::floor((windowWidth - hint.getLocalBounds().size.x) * 0.5f), panelY + panelH + 14.0f});
+  window.draw(hint);
+}
+
 void PlayScene::draw(sf::RenderWindow &window)
 {
   // Capa 1 (cielo) en la vista por defecto para evitar bordes negros durante el screen shake
@@ -1060,5 +1364,11 @@ void PlayScene::draw(sf::RenderWindow &window)
     }
 
     drawStaminaBar(window);
+  }
+
+  // 8. Overlay de pausa fijo sobre la vista por defecto cuando el juego esta pausado
+  if (isPaused)
+  {
+    drawPauseOverlay(window);
   }
 }

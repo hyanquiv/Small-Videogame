@@ -1,9 +1,37 @@
 #include "../headers/include/Global.h"
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 
 int Global::highScore = 0;
 CharacterType Global::selectedCharacter = CharacterType::Woodcutter;
+float Global::masterVolume = 80.0f;
+bool Global::isMuted = false;
+
+float Global::getEffectiveVolume()
+{
+  return isMuted ? 0.0f : std::clamp(masterVolume, 0.0f, 100.0f);
+}
+
+void Global::setMasterVolume(float volume)
+{
+  masterVolume = std::clamp(volume, 0.0f, 100.0f);
+  if (masterVolume > 0.0f)
+    isMuted = false;
+}
+
+void Global::adjustMasterVolume(float delta)
+{
+  const float next = std::clamp(masterVolume + delta, 0.0f, 100.0f);
+  masterVolume = next;
+  if (masterVolume > 0.0f)
+    isMuted = false;
+}
+
+void Global::toggleMute()
+{
+  isMuted = !isMuted;
+}
 
 void Global::loadHighScore()
 {

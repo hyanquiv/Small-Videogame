@@ -92,6 +92,7 @@ class PlayScene : public BaseScene
 
   // Recursos compartidos / HUD / audio
   const sf::Texture *dustTexture = nullptr;
+  const sf::Font *caveFontRef = nullptr;
   const sf::Font *pixelFontRef = nullptr;
   std::optional<sf::Text> scoreText;
   std::optional<sf::Text> bossNameText;
@@ -99,6 +100,17 @@ class PlayScene : public BaseScene
   float comboHudTimer = 0.0f;
   float comboHudDuration = 1.2f;
   sf::Music bgm;
+
+  // Estado de pausa y navegacion por flanco
+  bool isPaused = false;
+  int pauseSelectedIndex = 0;
+  bool prevPauseKey = false;
+  bool prevPauseUp = false;
+  bool prevPauseDown = false;
+  bool prevPauseLeft = false;
+  bool prevPauseRight = false;
+  bool prevPauseConfirm = false;
+  bool prevPauseMute = false;
 
   // Progresion de oleadas y jefes
   float speedScale = 1.0f;
@@ -136,9 +148,13 @@ class PlayScene : public BaseScene
                        const sf::Color &color,
                        unsigned int fontSize,
                        float duration);
+  void enterPause();
+  void resumeFromPause();
+  void updatePauseMenu();
   void drawHeart(sf::RenderWindow &window, const sf::Vector2f &pos, bool filled) const;
   void drawStaminaBar(sf::RenderWindow &window) const;
   void drawBossHud(sf::RenderWindow &window) const;
+  void drawPauseOverlay(sf::RenderWindow &window) const;
 
 public:
   PlayScene();
