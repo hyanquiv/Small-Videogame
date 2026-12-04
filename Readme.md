@@ -1,26 +1,23 @@
-# <center> Proyecto Ciencias de la Computacion</center>
+# Swamp Escape
 
-## Linux - Ubuntu
+Videojuego arcade 2D de acción y plataformas desarrollado en **C++17** y **SFML 3.0**.
 
-- Plugins VSCode:
+## Requisitos
 
-  [EditorConfig](https://marketplace.visualstudio.com/items?itemName=EditorConfig.EditorConfig)
+- Compilador compatible con **C++17** (GCC/MinGW, Clang o MSVC)
+- **CMake 3.28+** (y Git para la descarga automática de dependencias)
+- **SFML 3.0** *(opcional: CMake lo descarga automáticamente con `FetchContent` si no está instalado)*
 
-- Instalacion de librerias
+## Compilación y ejecución
 
-```
-sudo apt install build-essential
-sudo apt install libsfml-dev
-```
-
-- Compilar un archivo
-
-```
-g++ main.cpp -lsfml-graphics -lsfml-window -lsfml-system -lsfml-audio
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
 ```
 
-- Ejercutar nuestro programa
+*(Si usas Ninja, añade `-G Ninja` al primer comando).*
 
-```
-./a.out
-```
+Ejecución:
+
+- **Windows:** `.\build\JungleArcade.exe` *(o `.\build\Release\JungleArcade.exe` con MSVC)*
+- **Linux / macOS:** `./build/JungleArcade`
