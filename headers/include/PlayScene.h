@@ -65,6 +65,7 @@ class PlayScene : public BaseScene
     sf::FloatRect hitbox;
     bool reflected = false;
     bool active = true;
+    bool isBackgroundLayer = false; // true: bala opaca (canon trasero, dibujada antes que la clara)
     float lifetime = 3.2f;
     const Enemy *owner = nullptr;
   };

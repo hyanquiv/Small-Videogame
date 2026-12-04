@@ -274,36 +274,48 @@ sf::Vector2f Enemy::computeWorldPointFromNative(float nativeX, float nativeY) co
   return {worldX, worldY};
 }
 
-void Enemy::emitTurtleCannonShot(bool diagonal, bool secondaryCannon)
+void Enemy::emitTurtleCannonShot(bool diagonal, bool secondaryCannon, bool syncParallel)
 {
   constexpr float bulletSpeed = 255.0f;
   const float dirX = lockedAttackDir;
 
+  // Vectores unitarios de avance (u) y desplazamiento paralelo perpendicular hacia arriba/fondo (n)
+  const sf::Vector2f travelDir = diagonal
+      ? sf::Vector2f{dirX * kInvSqrt2, -kInvSqrt2}
+      : sf::Vector2f{dirX, 0.0f};
+  const sf::Vector2f parallelNormal = diagonal
+      ? sf::Vector2f{-dirX * kInvSqrt2, -kInvSqrt2}
+      : sf::Vector2f{0.0f, -1.0f};
+
+  // Boca del canon frontal (lider) en coordenadas nativas 72x72
+  const sf::Vector2f leadMuzzle = diagonal
+      ? computeWorldPointFromNative(26.0f, 32.0f)
+      : computeWorldPointFromNative(20.0f, 44.0f);
+
   ProjectileSpawnRequest req;
   req.faceRight = (dirX >= 0.0f);
+  req.isBackgroundLayer = secondaryCannon;
   req.owner = this;
+  req.velocity = travelDir * bulletSpeed;
 
-  if (!diagonal)
+  if (!secondaryCannon)
   {
-    // Battle_turtle_attack4: canones horizontales -> Bullet2 (clara, canon frontal) y Bullet1 (opaca, canon trasero)
-    req.texturePath = secondaryCannon
-        ? "./assets/swamp-bosses/2 Battle turtle/Bullet1.png"
+    // Canon frontal (lider): bala CLARA adelante (Bullet2 en horizontal, Bullet4 en 45 grados)
+    req.texturePath = diagonal
+        ? "./assets/swamp-bosses/2 Battle turtle/Bullet4.png"
         : "./assets/swamp-bosses/2 Battle turtle/Bullet2.png";
-    req.position = computeWorldPointFromNative(
-        secondaryCannon ? 13.0f : 22.0f,
-        secondaryCannon ? 42.0f : 44.0f);
-    req.velocity = {dirX * bulletSpeed, 0.0f};
+    req.position = leadMuzzle;
   }
   else
   {
-    // Battle_turtle_attack3: canones a 45 grados hacia arriba -> Bullet4 (clara) y Bullet3 (opaca)
-    req.texturePath = secondaryCannon
+    // Canon trasero (fondo): bala OPACA detras (Bullet1 en horizontal, Bullet3 en 45 grados)
+    // Con retraso longitudinal (16 px en salva paralela) + desplazamiento perpendicular paralelo (7.5 px)
+    req.texturePath = diagonal
         ? "./assets/swamp-bosses/2 Battle turtle/Bullet3.png"
-        : "./assets/swamp-bosses/2 Battle turtle/Bullet4.png";
-    req.position = computeWorldPointFromNative(
-        secondaryCannon ? 21.0f : 28.0f,
-        secondaryCannon ? 33.0f : 31.0f);
-    req.velocity = {dirX * bulletSpeed * kInvSqrt2, -bulletSpeed * kInvSqrt2};
+        : "./assets/swamp-bosses/2 Battle turtle/Bullet1.png";
+    const float longitudinalLag = syncParallel ? 16.0f : 4.0f;
+    constexpr float perpendicularOffset = 7.5f;
+    req.position = leadMuzzle - travelDir * longitudinalLag + parallelNormal * perpendicularOffset;
   }
 
   pendingProjectiles.push_back(std::move(req));
@@ -702,14 +714,28 @@ void Enemy::updateBattleTurtle(float elapsed, float minX, float maxX)
   const float absDx = std::abs(dxToTarget);
   const float absDy = std::abs(dyToTarget);
 
-  // Segundo disparo del doble canon desfasado 0.11 s (si no murio ni fue aturdida)
-  if (turtleSecondShotPending && !dying && stunTimer <= 0.0f && hurtTimer <= 0.0f)
+  // Segundo disparo del modo Asincrono Alternado (0.40 s despues), solo si sigue viva y no aturdida por Parry
+  if (turtleSecondShotPending)
   {
-    turtleSecondShotTimer -= elapsed;
-    if (turtleSecondShotTimer <= 0.0f)
+    if (dying || stunTimer > 0.0f || hurtTimer > 0.0f)
     {
       turtleSecondShotPending = false;
-      emitTurtleCannonShot(turtleMode == TurtleAttackMode::Diagonal45, true);
+    }
+    else
+    {
+      turtleSecondShotTimer -= elapsed;
+      if (turtleSecondShotTimer <= 0.0f)
+      {
+        turtleSecondShotPending = false;
+        const bool isDiag = (turtleMode == TurtleAttackMode::Diagonal45);
+        emitTurtleCannonShot(isDiag, true, false);
+
+        // Reinicia el retroceso visual del segundo canon y cierra el ataque al concluir la animacion
+        const sf::Texture *atkTex = isDiag ? altAttackTexture : attackTexture;
+        setActiveTexture(atkTex);
+        enemyAnim.setAnim(atkTex, spec->attackFrames, 0.095f);
+        enemyAnim.reset();
+      }
     }
   }
 
@@ -752,16 +778,28 @@ void Enemy::updateBattleTurtle(float elapsed, float minX, float maxX)
     }
     else if (isAttacking)
     {
-      // Compromiso total de ataque: permanece quieta y mirando en lockedAttackDir
+      // Compromiso total de ataque: permanece quieta y mirando en lockedAttackDir hasta terminar ambos canones
       velocity.x = 0.0f;
       faceR = (lockedAttackDir >= 0.0f);
 
       if (!turtleFirstShotFired && enemyAnim.getCurrentFrame() >= 1)
       {
         turtleFirstShotFired = true;
-        emitTurtleCannonShot(turtleMode == TurtleAttackMode::Diagonal45, false);
-        turtleSecondShotPending = true;
-        turtleSecondShotTimer = 0.11f;
+        const bool isDiag = (turtleMode == TurtleAttackMode::Diagonal45);
+        if (turtleFirePattern == TurtleFirePattern::SyncParallel)
+        {
+          // Modo Sincronico (Salva paralela): dispara ambos canones a la vez (opaca atras + clara adelante)
+          emitTurtleCannonShot(isDiag, true, true);
+          emitTurtleCannonShot(isDiag, false, true);
+          turtleSecondShotPending = false;
+        }
+        else
+        {
+          // Modo Asincrono (Rafaga alternada en 2 tiempos): primero clara, y 0.40 s despues opaca paralela
+          emitTurtleCannonShot(isDiag, false, false);
+          turtleSecondShotPending = true;
+          turtleSecondShotTimer = 0.40f;
+        }
       }
     }
     else if (isAggroed)
@@ -790,6 +828,21 @@ void Enemy::updateBattleTurtle(float elapsed, float minX, float maxX)
           turtleMode = TurtleAttackMode::Diagonal45;
         else
           turtleMode = TurtleAttackMode::Horizontal;
+
+        // Alterna entre Disparo Sincronico (salva paralela) y Disparo Asincrono (rafaga en 2 tiempos)
+        if (!turtlePatternInitialized)
+        {
+          turtlePatternInitialized = true;
+          turtleFirePattern = (absDx >= 175.0f)
+              ? TurtleFirePattern::AsyncBurst
+              : TurtleFirePattern::SyncParallel;
+        }
+        else
+        {
+          turtleFirePattern = (turtleFirePattern == TurtleFirePattern::SyncParallel)
+              ? TurtleFirePattern::AsyncBurst
+              : TurtleFirePattern::SyncParallel;
+        }
 
         telegraphTimer = spec->telegraphDuration;
         velocity.x = 0.0f;
@@ -1303,11 +1356,15 @@ void Enemy::updateAnimation(float elapsed)
     enemyAnim.updateAnim(elapsed, faceR, spec->nativeFacesRight, false);
     if (enemyAnim.isFinished())
     {
-      isAttacking = false;
-      if (type == EnemyType::BattleTurtle)
-        turtleMode = TurtleAttackMode::None;
-      else if (type == EnemyType::Centipede)
-        centipedeMode = CentipedeAttackMode::None;
+      // En modo Asincrono de Battle Turtle mantiene bloqueado el estado de ataque hasta disparar el segundo canon
+      if (!(type == EnemyType::BattleTurtle && turtleSecondShotPending))
+      {
+        isAttacking = false;
+        if (type == EnemyType::BattleTurtle)
+          turtleMode = TurtleAttackMode::None;
+        else if (type == EnemyType::Centipede)
+          centipedeMode = CentipedeAttackMode::None;
+      }
     }
   }
   else if (!spec->isFlying && std::abs(velocity.x) < 4.0f)
@@ -1349,6 +1406,10 @@ void Enemy::updateVisualTint()
   else if (hurtTimer > 0.0f)
   {
     spEnemy->setColor(sf::Color(255, 145, 145));
+  }
+  else if (type == EnemyType::BattleTurtle && turtleSecondShotPending && turtleSecondShotTimer <= 0.18f)
+  {
+    spEnemy->setColor(sf::Color(255, 225, 140));
   }
   else if (telegraphTimer > 0.0f)
   {

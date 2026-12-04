@@ -355,10 +355,21 @@ void PlayScene::spawnProjectile(const ProjectileSpawnRequest &req)
   const float hbH = std::max(8.0f, static_cast<float>(h) * scale * 0.78f);
   sf::FloatRect hb({req.position.x - hbW * 0.5f, req.position.y - hbH * 0.5f}, {hbW, hbH});
 
-  projectiles.push_back(Projectile{std::move(sp), req.velocity, hb, false, true, 3.2f, req.owner});
+  projectiles.push_back(Projectile{
+      std::move(sp),
+      req.velocity,
+      hb,
+      false,
+      true,
+      req.isBackgroundLayer,
+      3.2f,
+      req.owner});
 
-  spawnDustEffect(req.position, 0.95f, sf::Color(255, 210, 130));
-  SoundManager::play(SoundId::Hit, 56.0f, 1.34f);
+  spawnDustEffect(
+      req.position,
+      req.isBackgroundLayer ? 0.80f : 0.95f,
+      req.isBackgroundLayer ? sf::Color(215, 175, 115) : sf::Color(255, 220, 140));
+  SoundManager::play(SoundId::Hit, req.isBackgroundLayer ? 48.0f : 58.0f, req.isBackgroundLayer ? 1.14f : 1.34f);
 }
 
 void PlayScene::spawnDustEffect(const sf::Vector2f &centerPos, float scale, const sf::Color &tint)
@@ -1722,10 +1733,15 @@ void PlayScene::draw(sf::RenderWindow &window)
       drawEliteHealthBar(window, *enemy);
   }
 
-  // 6. Proyectiles de doble canon, polvo / destellos de Parry y textos flotantes
+  // 6. Proyectiles de doble canon (primero capa trasera/opaca, luego capa delantera/clara para reforzar profundidad)
   for (const auto &proj : projectiles)
   {
-    if (proj.active)
+    if (proj.active && proj.isBackgroundLayer)
+      window.draw(proj.sprite);
+  }
+  for (const auto &proj : projectiles)
+  {
+    if (proj.active && !proj.isBackgroundLayer)
       window.draw(proj.sprite);
   }
 

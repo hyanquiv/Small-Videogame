@@ -30,6 +30,7 @@ struct ProjectileSpawnRequest
   sf::Vector2f position;
   sf::Vector2f velocity;
   bool faceRight = false;
+  bool isBackgroundLayer = false; // true: bala opaca (canon trasero, se dibuja detras)
   const class Enemy *owner = nullptr;
 };
 
@@ -43,6 +44,12 @@ private:
     None,
     Horizontal,
     Diagonal45
+  };
+
+  enum class TurtleFirePattern
+  {
+    SyncParallel,
+    AsyncBurst
   };
 
   enum class CentipedeAttackMode
@@ -102,8 +109,10 @@ private:
   bool isAttacking = false;
   bool dying = false;
 
-  // Estado especifico de Battle Turtle (doble canon)
+  // Estado especifico de Battle Turtle (doble canon: sincronico paralelo y asincrono alternado)
   TurtleAttackMode turtleMode = TurtleAttackMode::None;
+  TurtleFirePattern turtleFirePattern = TurtleFirePattern::SyncParallel;
+  bool turtlePatternInitialized = false;
   int turtleSalvoCount = 0;
   bool turtleFirstShotFired = false;
   bool turtleSecondShotPending = false;
@@ -127,7 +136,7 @@ private:
 
   void setActiveTexture(const sf::Texture *texture);
   sf::Vector2f computeWorldPointFromNative(float nativeX, float nativeY) const;
-  void emitTurtleCannonShot(bool diagonal, bool secondaryCannon);
+  void emitTurtleCannonShot(bool diagonal, bool secondaryCannon, bool syncParallel);
   void updateFlying(float elapsed, float minX, float maxX);
   void updateBattleTurtle(float elapsed, float minX, float maxX);
   void updateCentipede(float elapsed, float minX, float maxX);
