@@ -31,7 +31,7 @@ Small-Videogame/
 │   ├── Entity.h             # Interfaz base abstracta de entidades
 │   ├── Game.h               # Singleton Meyers y game loop (60 FPS, dt acotado, quit(), limpieza de ResourceManager)
 │   ├── Global.h             # Estado global (highScore en ./highscore.dat, selectedCharacter, masterVolume e isMuted)
-│   ├── MenuScene.h          # Menú visual "Swamp Escape" (Play -> CharacterSelectScene, Records, Exit, MenuBGM.wav)
+│   ├── MenuScene.h          # Menú visual "Swamp Escape" (Play -> CharacterSelectScene, Records, Controles, Exit, MenuBGM.wav)
 │   ├── PlayScene.h          # Nivel 2304x324 con scroll lateral, pausa (Esc/P), Parry, cajas/cofre, parallax, shake y HUD
 │   ├── ResourceManager.h    # Caché centralizada de sf::Texture y sf::Font con validación y std::runtime_error
 │   ├── SoundManager.h       # Síntesis procedural de 8 SFX (44100 Hz PCM 16-bit mono) y pool rotativo de 8 sf::Sound
@@ -127,6 +127,9 @@ Small-Videogame/
 - **Menú de Pausa en `PlayScene` (`isPaused`):**
   - Activación por flanco con `Escape` o `P` (mientras el jugador vive): congela la simulación completa (física, enemigos, temporizadores, cámara/shake y puntuación) y pausa/reanuda `PlayScene::bgm`.
   - Overlay pixel art fijo (`window.getDefaultView()`) con velo oscuro, panel de doble borde, título `"PAUSA"` y 4 opciones navegables con `W`/`S` o `Arriba`/`Abajo`: **Continuar**, **Volumen / Mutear** (`A`/`D` o `Izq`/`Der` en pasos de `10%`, `Enter`/`M` para silenciar con barra visual de 10 segmentos), **Reiniciar** (`PlayScene` manteniendo personaje) y **Volver al Menú** (`MenuScene`).
+- **Panel de Controles en `MenuScene` (`MenuSubState::Controls`):**
+  - Navegación principal ampliada a 4 opciones (`PLAY` → `RECORDS` → `CONTROLES` → `EXIT`) con botón pixel art coherente para `"CONTROLES"` y `font.setSmooth(false)` en `ResourceManager::getFont()` para tipografía pixel art nítida.
+  - Subestado `MenuSubState::Controls` con marco pixel art de doble borde, tabla en dos columnas (insignias de teclas para movimiento, salto, Dodge Roll, combo 3 golpes/Parry y pausa), recordatorio de las reglas Souls (`+1 HP` al matar / estamina al hacer Parry), sprite `back-sel.png` y retorno al menú con `Enter`, `Escape` o `Backspace`.
 
 ### 4.5 Oportunidades de Mejora Futura
 - **Proyectiles y variedad de jefes:** Reutilizar `Bullet1.png`–`Bullet4.png` de `Battle turtle` para ataques a distancia o alternar jefes con `1 Centipede/` y `3 Big bloated/`.

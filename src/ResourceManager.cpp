@@ -35,6 +35,7 @@ const sf::Font &ResourceManager::getFont(const std::string &path)
   {
     throw std::runtime_error("ResourceManager: no se pudo cargar la fuente '" + path + "'");
   }
+  font.setSmooth(false);
 
   auto [insertedIt, inserted] = fonts.emplace(path, std::move(font));
   return insertedIt->second;
